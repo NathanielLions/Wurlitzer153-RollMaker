@@ -67,6 +67,6 @@ Hole order, spacing (0.1227"), paper width (7"), punch (0.07") and speed (8.3 ft
 
 ## Paper rolls
 
-"Download Paper Roll" (tab 5) makes a Roblox model with one song in it, sized from the length of its paper. The model has the tag `Wurlitzer153Roll` and holds only data, no scripts. `roblox/RollReader.lua` is the server-side ModuleScript that finds the rolls and checks what is in them; the format is described at its top. Paper thickness (0.003 inch) is an estimate.
+"Download Paper Roll" (tab 5) makes a Roblox model with one song in it, sized from the length of its paper. The model has the tag `Wurlitzer153Roll` and holds only data, no scripts. `roblox/RollReader.lua` is the server-side ModuleScript that finds the rolls and checks what is in them; the format is described at its top. Paper thickness (0.0025 inch, give or take 0.0005) and the look of the roll come from a video of an original roll.
 
 `node test/model.js path/to/luau roll.rbxmx ...` reads roll files back and runs RollReader on them.

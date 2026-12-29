@@ -13,7 +13,7 @@ RollReader.MostSeconds = 600
 RollReader.MostPictures = 60
 
 local TUBE = 2.25 / 12 -- the cardboard tube, across, in studs
-local THICK = 0.003 / 12 -- the paper: a guess
+local THICK = 0.0025 / 12 -- the paper, measured from a video: give or take 0.0005
 
 local function text(model, name, most)
 	local value = model:GetAttribute(name)

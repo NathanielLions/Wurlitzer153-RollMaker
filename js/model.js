@@ -2,11 +2,18 @@
 (function (root) {
 'use strict';
 const TAG = 'Wurlitzer153Roll', FORMAT = 1, FOOT = 1 / 12;   // 1 stud = 1 foot
-// Inches. Tube: Mechanical Music Digest, "Identifying Music Rolls". Paper thickness: a guess, no source found.
-const SIZE = { width: 7, inside: 2, tube: 2.25, thick: 0.003 };
+// Inches. Tube: Mechanical Music Digest, "Identifying Music Rolls". Paper thickness: measured from a video of an original
+// roll (the take-up spool grows from 2.9 to 3.1 inches in four minutes), so about 0.0025, give or take 0.0005.
+const SIZE = { width: 7, inside: 2, tube: 2.25, thick: 0.0025 };
 
 // How far across the wound roll is, in inches: the paper's edge covers thickness x length around the tube.
 const across = inches => Math.sqrt(SIZE.tube * SIZE.tube + 4 * inches * SIZE.thick / Math.PI);
+
+// The colors on that original roll, darkened because pale surfaces glare in the game.
+const COLOR = { end: [112, 116, 114], tube: [146, 146, 138], inside: [104, 104, 98], back: [124, 28, 40], leader: [168, 126, 96], label: [186, 174, 148], ink: [44, 36, 28] };
+// The leader's outline: inches from the roll, half the width. From the video; the very end is hidden by a hand, so a guess.
+const LEADER = [[0, 3.5], [2.6, 3.5], [3.4, 3.2], [4.2, 2.6], [5, 1.95], [5.8, 1.6], [7, 1.4], [8.6, 1.2], [9, 0.9]];
+const LABEL = { from: 0.45, width: 4.2 };
 
 // ---------- Values as Roblox writes them ----------
 const bytes = s => new TextEncoder().encode(s);
@@ -40,18 +47,31 @@ const STRAIGHT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 //         tileStuds, notes (the song string), pictures: [ids], color: [r, g, b] }
 // The parts, for the file and for drawing a preview.
 function parts(roll) {
-  const inches = roll.length * roll.studsPerSecond * 12, D = across(inches) * FOOT, W = SIZE.width * FOOT, y = D / 2, c = roll.color;
-  const shade = k => c.map(x => Math.round(x * k));
-  const cylinder = (name, d, extra, color, material) => ({ name, shape: 'cylinder', size: [W + extra, d, d], at: [0, y, 0], turn: STRAIGHT, color, material });
-  const list = [cylinder('Paper', D, 0, c, 272)];
-  // Darker and lighter rings on the ends, so you see the paper is wound up.
-  const tube = SIZE.tube * FOOT, rings = Math.max(2, Math.min(8, Math.round((D - tube) / 2 / (0.018 * FOOT))));
-  for (let i = 1; i < rings; i++) list.push(cylinder('PaperEdge', D - (D - tube) * i / rings, 0.003 * i, shade(i % 2 ? 0.86 : 0.98), 272));
-  list.push(cylinder('Tube', tube, 0.003 * rings, [150, 116, 78], 272), cylinder('TubeInside', SIZE.inside * FOOT, 0.003 * (rings + 1), [38, 30, 22], 272));
-  // The loose start of the paper lies in front of the roll, with the printed label on it.
-  const scale = W / roll.labelRows.px, long = D / 2 + Math.max(0.12, roll.labelRows.height * scale + 0.06);
-  list.push({ name: 'PaperStart', shape: 'block', size: [W, long, 0.002], at: [0, 0.001, long / 2], turn: [-1, 0, 0, 0, 0, -1, 0, -1, 0], color: c, material: 272, label: true });
-  return { list, diameter: D, inches, long, scale };
+  const inches = roll.length * roll.studsPerSecond * 12, D = across(inches) * FOOT, W = SIZE.width * FOOT, R = D / 2;
+  const up = 0.005, y = R + up, list = [];   // the roll lies on its own leader
+  list.push({ name: 'Paper', shape: 'cylinder', size: [W, D, D], at: [0, y, 0], turn: STRAIGHT, color: roll.color, hidden: true });   // what you click and bump into
+  // Walls around the hollow middle: flat strips side by side.
+  const wall = (name, inner, outer, width, count, color, from = 0, to = count) => {
+    for (let i = from; i < to; i++) {
+      const a = 2 * Math.PI * (i + 0.5) / count, c = Math.cos(a), s = Math.sin(a), mid = (inner + outer) / 2;   // a = 0 is the bottom, then up the back
+      list.push({ name, shape: 'block', size: [width, outer - inner, 2 * outer * Math.tan(Math.PI / count)], at: [0, y - mid * c, -mid * s], turn: [1, 0, 0, 0, -c, s, 0, -s, -c], color });
+    }
+  };
+  const tube = SIZE.tube * FOOT / 2, bore = SIZE.inside * FOOT / 2, skin = 0.0015, STRIPS = 32;
+  wall('PaperOutside', R - skin, R, W, 48, roll.color);
+  wall('PaperEdge', tube - 0.002, R - skin * 0.5, W + 0.002, STRIPS, COLOR.end);
+  wall('Tube', bore + 0.002, tube, W + 0.004, 16, COLOR.tube);
+  wall('TubeInside', bore, bore + 0.003, W + 0.003, 16, COLOR.inside);
+  // The leader: red outside, brown inside. It comes round the back of the roll and lies open in front.
+  wall('LeaderBack', R, R + 0.002, W, STRIPS, COLOR.back, 0, 11);
+  for (const [name, height, color] of [['LeaderBack', 0.001, COLOR.back], ['Leader', 0.003, COLOR.leader]]) for (let i = 1; i < LEADER.length; i++) {
+    const [z0, w0, z1, w1] = [...LEADER[i - 1], ...LEADER[i]].map(v => v * FOOT), z = (z0 + z1) / 2, long = z1 - z0;
+    list.push({ name, shape: 'block', size: [w1 * 2, 0.002, long], at: [0, height, z], turn: STRAIGHT, color });
+    if (w0 - w1 > 1e-6) for (const s of [1, -1]) list.push({ name, shape: 'wedge', size: [0.002, long, w0 - w1], at: [s * (w0 + w1) / 2, height, z], turn: [0, 0, -s, -s, 0, 0, 0, 1, 0], color });
+  }
+  const scale = LABEL.width * FOOT / roll.labelRows.px, tall = roll.labelRows.height + 70, high = tall * scale;
+  list.push({ name: 'Label', shape: 'block', size: [LABEL.width * FOOT, high, 0.002], at: [0, 0.005, LABEL.from * FOOT + R * 0.35 + high / 2], turn: [-1, 0, 0, 0, 0, -1, 0, -1, 0], color: COLOR.label, label: true });
+  return { list, diameter: D, inches, tall };
 }
 
 function rbxmx(roll) {
@@ -62,17 +82,17 @@ function rbxmx(roll) {
     let kids = [];
     if (p.label && roll.labelRows.rows.length) {
       // The same lines as on the pictures, from the top down, near the loose end.
-      const tall = shape.long / shape.scale, top = tall - roll.labelRows.height - 40; let y = top;
+      const tall = shape.tall; let y = 25;
       const lines = roll.labelRows.rows.map((r, i) => {
         y += r.gap; const h = r.size * 1.28;
         const l = item('TextLabel', P.string('Name', 'Line' + (i + 1)) + P.string('Text', r.text) + P.udim2('Size', [0.9, h / tall]) + P.udim2('Position', [0.05, y / tall]) + P.float('BackgroundTransparency', 1) + P.token('BorderMode', 0)
-          + `<Font name="FontFace"><Family><url>rbxasset://fonts/families/Merriweather.json</url></Family><Weight>${r.bold ? 700 : 400}</Weight><Style>Normal</Style></Font>` + P.color('TextColor3', [59, 39, 22]) + P.bool('TextScaled', true));
+          + `<Font name="FontFace"><Family><url>rbxasset://fonts/families/Merriweather.json</url></Family><Weight>${r.bold ? 700 : 400}</Weight><Style>Normal</Style></Font>` + P.color('TextColor3', COLOR.ink) + P.bool('TextScaled', true));
         y += h; return l;
       });
       kids = [item('SurfaceGui', P.string('Name', 'Label') + P.token('Face', 5) + P.token('SizingMode', 0) + `<Vector2 name="CanvasSize"><X>${roll.labelRows.px}</X><Y>${Math.round(tall)}</Y></Vector2>` + P.float('LightInfluence', 1) + P.float('MaxDistance', 40), lines)];
     }
-    return item('Part', P.string('Name', p.name) + P.bool('Anchored', true) + P.bool('CanCollide', p.name === 'Paper') + P.cframe('CFrame', p.at, p.turn) + P.color8('Color3uint8', p.color) + P.token('Material', p.material)
-      + P.token('TopSurface', 0) + P.token('BottomSurface', 0) + P.v3('size', p.size) + P.token('shape', p.shape === 'cylinder' ? 2 : 1), kids);
+    return item(p.shape === 'wedge' ? 'WedgePart' : 'Part', P.string('Name', p.name) + P.bool('Anchored', true) + P.bool('CanCollide', !!p.hidden) + P.bool('CanQuery', !!p.hidden) + P.bool('CanTouch', !!p.hidden) + P.float('Transparency', p.hidden ? 1 : 0) + P.cframe('CFrame', p.at, p.turn) + P.color8('Color3uint8', p.color) + P.token('Material', 272)
+      + P.token('TopSurface', 0) + P.token('BottomSurface', 0) + P.v3('size', p.size) + (p.shape === 'wedge' ? '' : P.token('shape', p.shape === 'cylinder' ? 2 : 1)), kids);
   });
   const notes = item('StringValue', P.string('Name', 'Notes') + P.string('Value', roll.notes));
   const info = {
@@ -89,6 +109,6 @@ function readIds(text) {
   return String(text).split(/[\s,;]+/).map(s => (s.match(/\d{6,}/) || [])[0]).filter(Boolean);
 }
 
-const api = { TAG, FORMAT, SIZE, across, parts, rbxmx, readIds };
+const api = { TAG, FORMAT, SIZE, COLOR, across, parts, rbxmx, readIds };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RollModel = api;
 })(typeof self !== 'undefined' ? self : this);
