@@ -13,7 +13,7 @@ for (const f of process.argv.slice(3)) {
   if (tag !== M.TAG || classes.some(c => /Script/.test(c)) || !x.includes(`<Ref name="PrimaryPart">RBX0</Ref>`)) throw Error('tag, script or main part');
   const ms = notes.split('|').reduce((s, e) => s + +e.split(',')[0], 0); if (ms / 1000 > a.Length + .01) throw Error('notes after the end');
   console.log(path.basename(f), classes.join(' '), JSON.stringify({ ...a, Label: a.Label.split('\n').length + ' lines', DecalIds: a.DecalIds.split(',').filter(Boolean).length }));
-  t += `do local s,why=R.Read(model({${Object.entries(a).map(([k, v]) => k + '=' + q(v)).join(',')}},${q(notes)})) assert(s,why) assert(s.Title==${q(a.Title)} and s.Length==${a.Length} and #s.Roll.Images==${a.DecalIds.split(',').filter(Boolean).length} and #s.Data==${Buffer.byteLength(notes)}) print("read",s.Title,#s.Label,s.AudioId,string.format("%.3f in",R.Across(s,s.Length)*12)) end\n`;
+  t += `do local s,why=R.Read(model({${Object.entries(a).map(([k, v]) => k + '=' + q(v)).join(',')}},${q(notes)})) assert(s,why) assert(s.Title==${q(a.Title)} and s.Length==${a.Length} and #s.Roll.Images==${a.DecalIds.split(',').filter(Boolean).length} and #s.Data==${Buffer.byteLength(notes)}) print("read",s.Title,#s.Label,string.format("%.3f in",R.Across(s,s.Length)*12)) end\n`;
 }
 const good = 'RollFormat=1,Length=10,PaperSpeed=.138';
 t += `no("other format",{RollFormat=2,Length=10,PaperSpeed=.1},"1,+5") no("no notes",{${good}}) no("notes is a script",{${good}},"1,+5","ModuleScript") no("too long",{${good}},string.rep("1",190001)) no("nan length",{RollFormat=1,Length=0/0,PaperSpeed=.1},"1") no("endless",{RollFormat=1,Length=math.huge,PaperSpeed=.1},"1") no("text speed",{RollFormat=1,Length=5,PaperSpeed="x"},"1")

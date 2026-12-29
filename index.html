@@ -242,7 +242,7 @@
 
         <div class="panel">
             <h3>Roblox Paper Roll</h3>
-            <p style="color: #7f8c8d;">A roll model with the whole song in it: notes, label, picture IDs and the exact length of the paper. It has a tag, Wurlitzer153Roll, so it can go anywhere in your game. Organ version 8 and older can't read paper rolls yet: use Download Roblox Song for those.</p>
+            <p style="color: #7f8c8d;">A roll model with the whole song in it: MIDI string, label, picture IDs and the exact length of the paper. It has a tag, Wurlitzer153Roll, so it can go anywhere in your game. Organ version 8 and older can't read paper rolls yet: use Download Roblox Song for those.</p>
             <ol style="color: #7f8c8d; padding-left: 20px;">
                 <li>Download the roll pictures above and upload them to Roblox as decals.</li>
                 <li>Paste their IDs below, picture 1 first. Decal IDs and image IDs both work, and so do links.</li>
@@ -251,10 +251,6 @@
             <p style="color: #7f8c8d;">You can leave the IDs empty and fill in DecalIds later in Studio, under the roll's Attributes. Without them the song plays, but the paper stays still.</p>
             <textarea id="roll-ids" class="mapping-input" rows="4" spellcheck="false" aria-label="Decal IDs" placeholder="Decal IDs, one per line or with commas" oninput="checkRollIds()" style="width: 100%; box-sizing: border-box; text-align: left; font-family: monospace;"></textarea>
             <p id="roll-ids-info" style="color: #7f8c8d;"></p>
-            <div class="settings-row">
-                <span>Audio ID (Optional, for a Recording of the Song)</span>
-                <input type="text" id="roll-audio" class="mapping-input" style="width: 40%; text-align: left; font-size: 1em; box-sizing: border-box;" oninput="checkRollIds()">
-            </div>
             <p id="roll-size" style="color: #7f8c8d;">Load a MIDI file first.</p>
             <div class="nudge-group" style="margin-top: 10px;">
                 <button class="nudge-btn" onclick="downloadPaperRoll()">Download Paper Roll</button>

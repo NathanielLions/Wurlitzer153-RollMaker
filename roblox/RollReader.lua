@@ -3,7 +3,7 @@
 -- nothing in it is run, and a script somebody hides in it is ignored here.
 --
 -- Attributes: RollFormat (1), Title, Composer, ArrangedBy, Label (lines), Length and Leader (seconds),
--- PaperSpeed (studs a second), PictureStuds (paper on one picture), DecalIds ("1, 2, 3", in order), AudioId.
+-- PaperSpeed (studs a second), PictureStuds (paper on one picture), DecalIds ("1, 2, 3", in order).
 -- Inside: a StringValue "Notes" with the song string.
 local RollReader = {}
 
@@ -58,7 +58,6 @@ function RollReader.Read(model)
 		Leader = number(model, "Leader", 0, length) or 0,
 		Label = label,
 		Data = notes.Value,
-		AudioId = ids(text(model, "AudioId", 100), 1)[1], -- nil when the roll has no recording
 		Roll = {
 			Images = ids(text(model, "DecalIds", 2000), RollReader.MostPictures), -- decal or image ids
 			WidthStuds = 7 / 12,

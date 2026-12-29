@@ -3257,8 +3257,8 @@ function fillLabel(title) {
     });
     for (const field in LABEL_FIELDS) document.getElementById('label-' + field).value = label[field] || "";
 
-    // Picture and audio IDs belong to one song.
-    document.getElementById('roll-ids').value = document.getElementById('roll-audio').value = "";
+    // Picture IDs belong to one song.
+    document.getElementById('roll-ids').value = "";
 }
 
 function saveLabel() {
@@ -3435,7 +3435,6 @@ window.downloadPaperRoll = function() {
         length: roll.options.end, leader: roll.lead,
         studsPerSecond: roll.size.studsPerSecond, tileStuds: roll.size.tileStuds,
         notes: roll.string, pictures: ids,
-        audio: RollModel.readIds(document.getElementById('roll-audio').value)[0],
         color: [205, 200, 190].map((tint, i) => Math.round(parseInt(ROLL_COLOR.slice(1 + 2 * i, 3 + 2 * i), 16) * tint / 255))   // dimmed like the paper in the organ
     });
     Render.save(new Blob([model], { type: 'application/xml' }), fileSafe(title) + "_paper_roll.rbxmx");

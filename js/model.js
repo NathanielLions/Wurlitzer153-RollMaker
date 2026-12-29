@@ -37,7 +37,7 @@ const P = {
 const STRAIGHT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 // roll: { title, composer, arranger, label: [lines], labelRows: {rows, height, px}, length, leader (seconds), studsPerSecond,
-//         tileStuds, notes (the song string), pictures: [ids], audio: id, color: [r, g, b] }
+//         tileStuds, notes (the song string), pictures: [ids], color: [r, g, b] }
 // The parts, for the file and for drawing a preview.
 function parts(roll) {
   const inches = roll.length * roll.studsPerSecond * 12, D = across(inches) * FOOT, W = SIZE.width * FOOT, y = D / 2, c = roll.color;
@@ -78,7 +78,7 @@ function rbxmx(roll) {
   const info = {
     RollFormat: FORMAT, Title: roll.title, Composer: roll.composer || '', ArrangedBy: roll.arranger || '', Label: roll.label.join('\n'),
     Length: +roll.length.toFixed(3), Leader: +roll.leader.toFixed(3), PaperSpeed: +roll.studsPerSecond.toFixed(6), PaperFeet: +(shape.inches / 12).toFixed(2), PictureStuds: +roll.tileStuds.toFixed(6),
-    DecalIds: roll.pictures.join(', '), AudioId: roll.audio || ''
+    DecalIds: roll.pictures.join(', ')
   };
   const model = item('Model', P.string('Name', 'Paper Roll - ' + roll.title) + P.ref('PrimaryPart', items[0].id) + P.binary('Tags', base64(bytes(TAG))) + P.binary('AttributesSerialize', attributes(info)), [...items, notes]);
   return '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="4">' + model.xml + '</roblox>';
