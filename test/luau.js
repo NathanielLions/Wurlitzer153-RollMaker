@@ -16,3 +16,5 @@ local evs=p.Events for i=0,math.ceil(s.Length*1000)+500 do p._ms=i p:Step(i/1000
   console.log(path.basename(f), 'pipe notes wanted', want, 'played by Luau', near, 'left open', Object.keys(open).length, 'doubled', extra, out[out.length - 1]);
   if (near !== want || Object.keys(open).length || extra) process.exitCode = 1;
 }
+// The page's "Copy Picture Script" button must copy exactly roblox/FixRollPictures.lua.
+if (L.FIX_PICTURES !== fs.readFileSync(path.join(__dirname, '../roblox/FixRollPictures.lua'), 'utf8')) { console.log('the picture script differs from roblox/FixRollPictures.lua'); process.exitCode = 1; }
