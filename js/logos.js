@@ -1,5 +1,4 @@
 // The logos that can be stamped on the start of the paper, as shapes in one ink. From Nathan's own logo files.
-// image: the logo's Roblox image id, for the stamp on the roll model's leader. Upload the pictures in roblox/stamps once.
 (function (root) {
 'use strict';
 const LOGOS = {
@@ -44,8 +43,6 @@ const LOGOS = {
     ["M 657.00 249.61 L 582.64 212.68 L 524.54 271.99 L 536.69 189.86 L 462.33 152.93 L 544.19 139.10 L 556.33 56.97 L 594.78 130.55 L 676.64 116.72 L 618.55 176.03 Z M 569.49 9.91 C 481.82 9.91 410.75 80.98 410.75 168.64 C 410.75 256.31 481.82 327.38 569.49 327.38 C 657.16 327.38 728.23 256.31 728.23 168.64 C 728.23 80.98 657.16 9.91 569.49 9.91 "]
   ] }
 };
-LOGOS.padderalt.image = '';
-LOGOS.showtime.image = '';
 
 // Draws a logo with its top left corner at x, y, in the color c.fillStyle.
 function draw(c, id, x, y, height) {
@@ -53,5 +50,30 @@ function draw(c, id, x, y, height) {
   for (const [d, m] of logo.paths) { c.save(); c.translate(x, y); c.scale(k, k); if (m) c.transform(...m); c.fill(new Path2D(d)); c.restore(); }
 }
 const wide = (id, height) => LOGOS[id].width / LOGOS[id].height * height;
-root.Logos = { LOGOS, draw, wide };
+
+// The logo as filled boxes on a grid with this many rows: [x, y, width, height]. The roll model draws its stamps
+// from these, so nobody has to upload a picture of a logo.
+function boxes(id, rows) {
+  const N = 4, W = Math.ceil(wide(id, rows)), canvas = document.createElement('canvas'), out = [];
+  canvas.width = W * N; canvas.height = rows * N;
+  const c = canvas.getContext('2d', { willReadFrequently: true }); draw(c, id, 0, 0, rows * N);
+  const px = c.getImageData(0, 0, W * N, rows * N).data, on = new Uint8Array(W * rows);
+  for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++) {
+    let sum = 0;
+    for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) sum += px[((y * N + j) * W * N + x * N + i) * 4 + 3];
+    on[y * W + x] = sum >= 255 * N * N / 2 ? 1 : 0;
+  }
+  const full = (x, y, w, h) => { for (let j = y; j < y + h; j++) for (let i = x; i < x + w; i++) if (!on[j * W + i]) return false; return true; };
+  for (let y = 0; y < rows; y++) for (let x = 0; x < W; x++) {
+    if (!on[y * W + x]) continue;
+    let w = 1, h = 1, W2 = 1, H2 = 1;   // widest first or tallest first, whichever covers more
+    while (x + w < W && on[y * W + x + w]) w++; while (y + h < rows && full(x, y + h, w, 1)) h++;
+    while (y + H2 < rows && on[(y + H2) * W + x]) H2++; while (x + W2 < W && full(x + W2, y, 1, H2)) W2++;
+    if (W2 * H2 > w * h) { w = W2; h = H2; }
+    for (let j = y; j < y + h; j++) on.fill(0, j * W + x, j * W + x + w);
+    out.push([x, y, w, h]);
+  }
+  return { columns: W, rows, list: out };
+}
+root.Logos = { LOGOS, draw, wide, boxes };
 })(self);

@@ -12,7 +12,7 @@ It has to be opened as a web page (for example with GitHub Pages), because the p
 - The routing list makes a first choice from the track names. A MIDI with one track per rank also gets its stops written for it.
 - Notes without a pipe are silent, or move to the nearest pipe (Settings).
 - The register switches follow the song while it plays.
-- Tab 5: roll pictures (1024 x 4096), MIDI to string, string to MIDI, and the song as a Roblox module, and the decoder.
+- Tab 3, Export box: roll pictures (1024 x 4096) with optional logo stamps, the Roblox paper roll, MIDI to string, string to MIDI, the song as a Roblox module, and the decoder.
 
 ## The string
 
@@ -67,6 +67,6 @@ Hole order, spacing (0.1227"), paper width (7"), punch (0.07") and speed (8.3 ft
 
 ## Paper rolls
 
-"Download Paper Roll" (tab 5) makes a Roblox model with one song in it, sized from the length of its paper. The model has the tag `Wurlitzer153Roll` and holds only data, no scripts. `roblox/RollReader.lua` is the server-side ModuleScript that finds the rolls and checks what is in them; the format is described at its top. Paper thickness (0.0025 inch, give or take 0.0005) and the look of the roll come from a video of an original roll.
+"Download Paper Roll" (tab 3) makes a Roblox model with one song in it, sized from the length of its paper. The model has the tag `Wurlitzer153Roll` and holds only data, no scripts. `roblox/RollReader.lua` is the server-side ModuleScript that finds the rolls and checks what is in them; the format is described at its top. Paper thickness (0.0025 inch, give or take 0.0005) and the look of the roll come from a video of an original roll.
 
 `node test/model.js path/to/luau roll.rbxmx ...` reads roll files back and runs RollReader on them.

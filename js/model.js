@@ -59,7 +59,7 @@ function parts(roll) {
   };
   const tube = SIZE.tube * FOOT / 2, bore = SIZE.inside * FOOT / 2, skin = 0.0015, STRIPS = 32;
   wall('PaperOutside', R - skin, R, W, 48, roll.color);
-  wall('PaperEdge', tube - 0.002, R - skin * 0.5, W + 0.002, STRIPS, COLOR.end);
+  wall('PaperEdge', tube - 0.002, (R - skin * 0.5) * Math.cos(Math.PI / STRIPS), W + 0.002, STRIPS, COLOR.end);
   wall('Tube', bore + 0.002, tube, W + 0.004, 16, COLOR.tube);
   wall('TubeInside', bore, bore + 0.003, W + 0.003, 16, COLOR.inside);
   // The leader: red outside, brown inside. It comes round the back of the roll and lies open in front.
@@ -69,8 +69,7 @@ function parts(roll) {
     list.push({ name, shape: 'block', size: [w1 * 2, 0.002, long], at: [0, height, z], turn: STRAIGHT, color });
     if (w0 - w1 > 1e-6) for (const s of [1, -1]) list.push({ name, shape: 'wedge', size: [0.002, long, w0 - w1], at: [s * (w0 + w1) / 2, height, z], turn: [0, 0, -s, -s, 0, 0, 0, 1, 0], color });
   }
-  // Without an uploaded picture a logo can't be shown here, so then the label has no room for one.
-  const shown = roll.stamps.filter(s => s.image), text = 25 + (shown.length ? LABEL.stamp + 25 : 0);
+  const shown = roll.stamps, text = 25 + (shown.length ? LABEL.stamp + 25 : 0);
   const scale = LABEL.width * FOOT / roll.labelRows.px, tall = text + roll.labelRows.height + 45, high = tall * scale;
   list.push({ name: 'Label', shape: 'block', size: [LABEL.width * FOOT, high, 0.002], at: [0, 0.005, LABEL.from * FOOT + R * 0.35 + high / 2], turn: [-1, 0, 0, 0, 0, -1, 0, -1, 0], color: COLOR.label[roll.paper], label: true });
   return { list, diameter: D, inches, tall, text, shown };
@@ -94,8 +93,9 @@ function rbxmx(roll) {
       const wide = s => s.width / s.height * LABEL.stamp, px = roll.labelRows.px;
       let x = (px - shape.shown.reduce((w, s) => w + wide(s), 50 * (shape.shown.length - 1))) / 2;
       for (const s of shape.shown) {
-        lines.push(item('ImageLabel', P.string('Name', s.name) + `<Content name="Image"><url>rbxassetid://${s.image}</url></Content>` + P.color('ImageColor3', [255, 255, 255]) + P.float('BackgroundTransparency', 1) + P.token('BorderMode', 0)
-          + P.udim2('Size', [wide(s) / px, LABEL.stamp / tall]) + P.udim2('Position', [x / px, 25 / tall])));
+        const { columns, rows, list } = s.boxes;
+        lines.push(item('Frame', P.string('Name', s.name) + P.float('BackgroundTransparency', 1) + P.udim2('Size', [wide(s) / px, LABEL.stamp / tall]) + P.udim2('Position', [x / px, 25 / tall]),
+          list.map(b => item('Frame', P.string('Name', 'Ink') + P.color('BackgroundColor3', COLOR.ink) + P.token('BorderMode', 0) + `<int name="BorderSizePixel">0</int>` + P.udim2('Size', [(b[2] + 0.1) / columns, (b[3] + 0.1) / rows]) + P.udim2('Position', [b[0] / columns, b[1] / rows])))));
         x += wide(s) + 50;
       }
       kids = [item('SurfaceGui', P.string('Name', 'Label') + P.token('Face', 5) + P.token('SizingMode', 0) + `<Vector2 name="CanvasSize"><X>${roll.labelRows.px}</X><Y>${Math.round(tall)}</Y></Vector2>` + P.float('LightInfluence', 1) + P.float('MaxDistance', 40), lines)];

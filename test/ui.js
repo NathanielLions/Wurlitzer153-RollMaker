@@ -24,7 +24,7 @@ const serve = dir => new Promise(ok => { const s = http.createServer((q, r) => {
   const [a, n] = await Promise.all([open(await serve(original), 'old'), open(await serve(path.join(__dirname, '..')), 'new')]);
   console.log('original errors', a.errs, '\nnew errors', n.errs);
   const save = async (sel, f) => { const [d] = await Promise.all([n.waitForEvent('download', { timeout: 60000 }), n.click(sel)]); await d.saveAs(out + '/' + f); return d.suggestedFilename(); };
-  await n.click('#tab-roll'); await n.waitForTimeout(500); await n.shot('5-roll');
+  await n.click('#tab-export'); await n.waitForTimeout(500); await n.shot('5-roll');
   console.log(await n.innerText('#roll-info')); console.log(await n.innerText('#string-info'));
   const label = JSON.parse(process.argv[6] || '{}'); for (const k in label) { await n.fill('#label-' + k, label[k]); await n.locator('#label-' + k).blur(); }
   console.log('label', await n.evaluate(() => ['title', 'composer', 'arranger', 'number', 'year', 'extra'].map(k => document.getElementById('label-' + k).value)));
@@ -55,18 +55,18 @@ const serve = dir => new Promise(ok => { const s = http.createServer((q, r) => {
   await n.locator('[id="coupled-register-Bell Register"]').evaluate(x => x.click()); console.log('bells flipped:', await on());
   await at(Math.round(max / 3) + 20); await n.click('text=Forte'); console.log('Forte:', await on()); await n.shot('2c-forte');
   await at(Math.round(max / 2)); await n.click('text=General Cancel'); console.log('General Cancel:', await on());
-  await n.click('#tab-roll'); const s1 = await n.inputValue('#string-out'); console.log(await n.innerText('#roll-info'));
+  await n.click('#tab-export'); const s1 = await n.inputValue('#string-out'); console.log(await n.innerText('#roll-info'));
   await n.click('#tab-export'); console.log(await save('#export-btn', 'again.mid'));
   await n.click('#tab-import'); await n.setInputFiles('#midi-upload', []); await n.reload(); await n.setInputFiles('#midi-upload', out + '/again.mid'); await n.waitForTimeout(500);
-  await n.click('text=Modify Existing'); console.log('remap shown', await n.locator('#remap-modal').count()); await n.click('text=Confirm Routing'); await n.click('#tab-roll'); await n.waitForTimeout(300);
+  await n.click('text=Modify Existing'); console.log('remap shown', await n.locator('#remap-modal').count()); await n.click('text=Confirm Routing'); await n.click('#tab-export'); await n.waitForTimeout(300);
   same(s1, await n.inputValue('#string-out'), 'saved MIDI opened again:');
   console.log('label again', await n.evaluate(() => ['title', 'composer', 'arranger', 'number', 'year', 'extra'].map(k => document.getElementById('label-' + k).value)));
-  await n.fill('#string-in', s1); await n.click('text=Decode & Open'); await n.waitForTimeout(500); await n.click('#tab-roll'); await n.waitForTimeout(300);
+  await n.fill('#string-in', s1); await n.click('text=Decode & Open'); await n.waitForTimeout(500); await n.click('#tab-export'); await n.waitForTimeout(300);
   same(s1, await n.inputValue('#string-out'), 'string opened again:');
   await n.fill('#string-in', 'hello'); await n.click('text=Decode & Open');
   // settings
   await n.click('#tab-settings'); await n.locator('#dark-mode-toggle').evaluate(x => x.click()); await n.locator('#show-midi-toggle').evaluate(x => x.click()); await n.selectOption('#missing-notes', 'near'); await n.selectOption('#time-format-select', 'time'); await n.shot('4b-dark');
   await n.click('#page-settings >> text=Forte'); await n.click('text=Reset to Default'); await n.locator('#coupled-registers-switch').evaluate(x => x.click()); await n.click('#tab-editor'); await n.shot('2d-dark'); await n.setViewportSize({ width: 390, height: 844 }); await n.shot('2e-phone');
-  await n.locator('#stop-44').evaluate(x => x.click()); await n.click('#tab-roll'); console.log(await n.innerText('#roll-info')); await n.shot('5b-phone');
+  await n.locator('#stop-44').evaluate(x => x.click()); await n.click('#tab-export'); console.log(await n.innerText('#roll-info')); await n.shot('5b-phone');
   console.log('new errors at the end', n.errs); await b.close(); process.exit();
 })();

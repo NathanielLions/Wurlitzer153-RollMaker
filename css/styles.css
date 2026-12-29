@@ -53,7 +53,6 @@ h3 { margin-top: 0; margin-bottom: 10px; font-size: 1.1em; color: var(--heading-
 #tab-editor.active { background: #3498db; box-shadow: 0 4px 10px rgba(52, 152, 219, 0.4); }
 #tab-export.active { background: #2ecc71; box-shadow: 0 4px 10px rgba(46, 204, 113, 0.4); }
 #tab-settings.active { background: #f1c40f; color: #333; box-shadow: 0 4px 10px rgba(241, 196, 15, 0.4); }
-#tab-roll.active { background: #e67e22; box-shadow: 0 4px 10px rgba(230, 126, 34, 0.4); }
 
 .tab-content { display: none; animation: fadeIn 0.3s ease-in-out; }
 .tab-content.active { display: block; }
@@ -118,3 +117,6 @@ body.hide-midi-vals .midi-val { display: none !important; }
 .piston-input:focus { border-bottom: 1px dashed #3498db; }
 .piston-save-btn { background: #3498db; color: white; border: none; padding: 5px 12px; border-radius: 4px; font-size: 0.75em; cursor: pointer; margin-right: 10px; opacity: 0.8; transition: 0.2s; }
 .piston-save-btn:hover { opacity: 1; transform: scale(1.05); }
+
+/* The parts inside the Export box */
+.export-box { border: 1px solid var(--border-color); border-radius: 8px; padding: 15px; margin-top: 15px; }

@@ -2147,7 +2147,7 @@ window.openTab = function(pageId, tabButton) {
         page.classList.add('active');
     }
 
-    if (pageId === 'page-roll') buildRollPage();
+    if (pageId === 'page-export') buildRollPage();
 
     // Highlight the selected tab
     if (tabButton) {
@@ -2618,6 +2618,11 @@ function removeRegistrationAtTick(cc, val, tick) {
 }
 
 function renderLog() {
+    listEvents();
+    if (document.getElementById('page-export').classList.contains('active')) buildRollPage();   // it is on the same page
+}
+
+function listEvents() {
     const tbody = document.getElementById('log-body'); tbody.innerHTML = '';
     if (!currentMidi) return; let track = getSystemTrack(); if (!track) return;
     let events = []; [swellCC, 80, 81].forEach(cc => { if (track.controlChanges[cc]) track.controlChanges[cc].forEach(e => { events.push({ cc: cc, val: Math.round(e.value * 127), ticks: e.ticks }); }); });
@@ -3446,7 +3451,7 @@ window.downloadPaperRoll = function() {
         studsPerSecond: roll.size.studsPerSecond, tileStuds: roll.size.tileStuds,
         notes: roll.string, pictures: ids,
         paper: document.getElementById('roll-color').value,
-        stamps: roll.options.stamps.map(id => Logos.LOGOS[id]),
+        stamps: roll.options.stamps.map(id => ({ ...Logos.LOGOS[id], boxes: Logos.boxes(id, 72) })),
         color: [205, 200, 190].map((tint, i) => Math.round(parseInt(roll.options.color.slice(1 + 2 * i, 3 + 2 * i), 16) * tint / 255))   // dimmed like the paper in the organ
     });
     Render.save(new Blob([model], { type: 'application/xml' }), fileSafe(title) + "_paper_roll.rbxmx");
