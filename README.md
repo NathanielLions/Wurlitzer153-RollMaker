@@ -12,7 +12,7 @@ It has to be opened as a web page (for example with GitHub Pages), because the p
 - The routing list makes a first choice from the track names. A MIDI with one track per rank also gets its stops written for it.
 - Notes without a pipe are silent, or move to the nearest pipe (Settings).
 - The register switches follow the song while it plays.
-- Tab 5: roll pictures (1024 x 4096), MIDI to string, string to MIDI, and a Roblox file with the song and its decoder.
+- Tab 5: roll pictures (1024 x 4096), MIDI to string, string to MIDI, and the song as a Roblox module, and the decoder.
 
 ## The string
 
@@ -35,6 +35,10 @@ It has to be opened as a web page (for example with GitHub Pages), because the p
 | 54 | Rewind |
 
 Stops stay on after their hole passes. Only hole 4 switches them off, and it switches off all three, so the app punches the others again. A stop drops 0.2 seconds after hole 4 opens unless its hole is punched first; that delay is this app's choice.
+
+## In Roblox
+
+"Download Roblox Song" gives one ModuleScript. Put it in `OrganMusic > Songs` of the Roblox organ, whose player already includes the decoder. For another game, "Download Roblox Decoder" gives `OrganPlayer` (string to notes) and `RollDisplay` (moving paper).
 
 ## Paper speed
 

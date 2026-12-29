@@ -3314,8 +3314,15 @@ window.downloadString = function() {
 
 window.downloadRoblox = function() {
     if (!roll) return;
-    const modules = Luau.songModules(fileName, roll.options.end, roll.string, roll.size);
-    Render.save(new Blob([Luau.rbxmx("Song " + fileName, modules)], { type: 'application/xml' }), fileName + "_roblox.rbxmx");
+    // "Glowworm_Wurlitzer153" -> "Glowworm": this is the text on the song's button in the game.
+    const title = fileName.replace(/(_?W(urlitzer_?)?153)+$/i, "").replace(/_/g, " ").trim() || fileName;
+    const song = Luau.songModules(title, roll.options.end, roll.string, roll.size)[0];
+    song.name = title;
+    Render.save(new Blob([Luau.rbxmx([song])], { type: 'application/xml' }), title.replace(/ /g, "_") + "_song.rbxmx");
+};
+
+window.downloadDecoder = function() {
+    Render.save(new Blob([Luau.rbxmx(Luau.DECODER)], { type: 'application/xml' }), "Wurlitzer153_decoder.rbxmx");
 };
 
 // Decoder: string -> notes and stops -> the editor

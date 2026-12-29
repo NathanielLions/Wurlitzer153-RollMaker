@@ -30,7 +30,7 @@ const serve = dir => new Promise(ok => { const s = http.createServer((q, r) => {
   const m = C.parseMidi(fs.readFileSync(song)), want = C.encodeString(C.rollHoles(C.buildSong(m, C.guessRoles(m), {}), {}));
   const same = (x, y, w) => { const f = s => C.decodeString(s).sort((a, b) => a.hole - b.hole || a.t0 - b.t0), A = f(x), B = f(y); let bad = 0, max = 0; A.forEach((h, i) => { const g = B[i]; if (!g || g.hole !== h.hole) bad++; else max = Math.max(max, Math.abs(g.t0 - h.t0), Math.abs(g.t1 - h.t1)); }); console.log(w, A.length, B.length, 'wrong hole', bad, 'largest time difference', max.toFixed(3)); };
   same(want, str, 'page string vs MIDI:');
-  console.log(await save('#roll-btn', 'roll.zip'), await save('text=Download String', 's.txt'), await save('text=Download Roblox', 's.rbxmx'));
+  console.log(await save('#roll-btn', 'roll.zip'), await save('text=Download String', 's.txt'), await save('text=Download Roblox Song', 's.rbxmx'), await save('text=Download Roblox Decoder', 'd.rbxmx'));
   // play, and check that sound comes out
   await n.click('#tab-editor'); await n.click('#play-btn'); await n.waitForTimeout(4000); await n.shot('2b-playing');
   console.log('loudest sample', await n.evaluate(() => window.__peak ? window.__peak() : 'not measured')); console.log('slider after 4 s', await n.inputValue('#tick-slider')); await n.click('text=■ Stop');

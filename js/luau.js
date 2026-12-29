@@ -315,145 +315,6 @@ end
 return RollDisplay
 `;
 
-const SCRIPT = `-- Plays the song on the organ in Workspace. Works with the "Wurlitzer 153" model, whose parts carry
--- Hole, Rank and Action attributes. Put a Sound inside a pipe's model and it plays with that pipe.
-local RunService = game:GetService("RunService")
-local OrganPlayer = require(script.Parent.OrganPlayer)
-local RollDisplay = require(script.Parent.RollDisplay)
-local song = require(script.Parent.Song)
-
-local organ = workspace:WaitForChild("Wurlitzer 153")
-
-local pipes, movers = {}, {}
-for _, item in organ:GetDescendants() do
-	local hole = item:GetAttribute("Hole")
-	if hole and item:GetAttribute("Rank") then
-		local key = item:GetAttribute("Rank") .. hole
-		pipes[key] = pipes[key] or {}
-		for _, child in item:GetDescendants() do
-			if child:IsA("Sound") then
-				table.insert(pipes[key], child)
-			end
-		end
-	elseif hole and item:GetAttribute("Action") then
-		-- Remember where each moving part sits when off and when on.
-		local mover = { bell = string.sub(item:GetAttribute("Action"), 1, 5) == "Bell_", parts = {} }
-		local shownOn = item:GetAttribute("ShownOn")
-		for _, part in item:GetDescendants() do
-			if part:IsA("BasePart") then
-				local move, turn = part:GetAttribute("OtherMove"), part:GetAttribute("OtherTurn")
-				local size, hide = part:GetAttribute("OtherSize"), part:GetAttribute("HiddenWhenOn")
-				if move or turn or size or hide then
-					local other = part.CFrame * CFrame.new(move or Vector3.zero)
-					if turn and turn.Magnitude > 0 then
-						other *= CFrame.fromAxisAngle(turn.Unit, turn.Magnitude)
-					end
-					local here, there = { part.CFrame, part.Size }, { other, size or part.Size }
-					local flip = shownOn or part:GetAttribute("ShownOn")
-					table.insert(mover.parts, {
-						part = part, hide = hide, shown = part.Transparency,
-						off = if flip then there else here, on = if flip then here else there,
-					})
-				end
-			end
-		end
-		movers[hole] = movers[hole] or {}
-		table.insert(movers[hole], mover)
-	end
-end
-
-local function move(hole, on, bells)
-	for _, mover in movers[hole] or {} do
-		if mover.bell == bells then
-			for _, p in mover.parts do
-				local pose = if on then p.on else p.off
-				p.part.CFrame = pose[1]
-				p.part.Size = pose[2]
-				if p.hide then
-					p.part.Transparency = if on then 1 else p.shown
-				end
-			end
-		end
-	end
-end
-for hole in movers do
-	move(hole, false, false)
-	move(hole, false, true)
-end
-
-local player = OrganPlayer.new(song)
-
-player.HoleChanged = function(hole, open)
-	if hole > 4 then
-		move(hole, open, false)
-	end
-end
-player.StopChanged = function(stop, on)
-	move(stop, on, false)
-end
-player.PipeChanged = function(rank, hole, on)
-	if rank == "Bells" then
-		move(hole, on, true)
-	end
-	for _, sound in pipes[rank .. hole] or {} do
-		if on then
-			sound:Play()
-		elseif rank ~= "Bells" then
-			sound:Stop()
-		end
-	end
-end
-
--- The paper. Put the picture ids in the Song script first. This uses the left roll, seen from the back.
-if #song.Roll.Images > 0 then
-	local sheets, bar = {}, nil
-	for _, item in organ:GetDescendants() do
-		local paper = item.Name == "Sheet" or (item.Name == "Hole" and item.Parent.Name == "Paper")
-		if item:IsA("BasePart") and (paper or item.Name == "TrackerBar") then
-			local here = organ:GetPivot():PointToObjectSpace(item.Position)
-			table.insert(sheets, { item, here })
-		end
-	end
-	local mid = 0
-	for _, s in sheets do
-		mid += s[2].X / #sheets
-	end
-	local left = {}
-	for _, s in sheets do
-		if s[2].X < mid then
-			if s[1].Name == "Hole" then
-				s[1].Transparency = 1 -- the made-up holes of the still model
-			elseif s[1].Name == "Sheet" then
-				table.insert(left, s[1])
-			else
-				bar = s[1].Position.Y
-			end
-		end
-	end
-	table.sort(left, function(a, b)
-		return a.Position.Y > b.Position.Y
-	end)
-	if #left > 0 then
-		-- Follow the paper down to the height of the tracker bar.
-		local down = 0
-		for _, sheet in left do
-			local tall = math.abs(sheet.CFrame.UpVector.Y) * sheet.Size.Y
-			local top = sheet.Position.Y + tall / 2
-			if bar and bar <= top then
-				down += math.min(1, (top - bar) / tall) * sheet.Size.Y
-			end
-		end
-		local display = RollDisplay.new(left, Enum.NormalId.Front, song.Roll, if bar then down else nil)
-		RunService.Heartbeat:Connect(function()
-			display:Set(player.Time)
-		end)
-	end
-end
-
-task.wait(3)
-player:Play()
-`;
-
 const lstr = s => '"' + String(s).replace(/[\\"]/g, '\\$&').replace(/[\r\n]+/g, ' ') + '"';
 
 // Roblox refuses text over 199,999 characters in one script, so a very long song is cut into parts.
@@ -486,15 +347,15 @@ return {
   return [{ name: 'Song', source: body(pieces.map((_, i) => `require(script.Part${i + 1})`).join(' .. ')), kids: pieces.map((p, i) => ({ name: 'Part' + (i + 1), source: 'return "' + p + '"\n', kids: [] })) }];
 }
 
-function rbxmx(folderName, song) {
+// A Roblox file with these ModuleScripts: [{ name, source, kids }]
+function rbxmx(modules) {
   const esc = s => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
   let ref = 0;
-  const item = (cls, name, source, kids) => `<Item class="${cls}" referent="R${ref++}"><Properties><string name="Name">${esc(name)}</string>${source === null ? '' : `<ProtectedString name="Source">${esc(source)}</ProtectedString>`}</Properties>${kids.join('')}</Item>`;
-  const mod = m => item('ModuleScript', m.name, m.source, m.kids.map(mod));
-  return '<roblox version="4">' + item('Folder', folderName, null,
-    [item('ModuleScript', 'OrganPlayer', PLAYER, []), item('ModuleScript', 'RollDisplay', ROLL, []), ...song.map(mod), item('Script', 'PlaySong', SCRIPT, [])]) + '</roblox>';
+  const mod = m => `<Item class="ModuleScript" referent="R${ref++}"><Properties><string name="Name">${esc(m.name)}</string><ProtectedString name="Source">${esc(m.source)}</ProtectedString></Properties>${m.kids.map(mod).join('')}</Item>`;
+  return '<roblox version="4">' + modules.map(mod).join('') + '</roblox>';
 }
+const DECODER = [{ name: 'OrganPlayer', source: PLAYER, kids: [] }, { name: 'RollDisplay', source: ROLL, kids: [] }];
 
-const api = { PLAYER, ROLL, SCRIPT, songModules, rbxmx, LIMIT };
+const api = { PLAYER, ROLL, DECODER, songModules, rbxmx, LIMIT };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Luau = api;
 })(typeof self !== 'undefined' ? self : this);
