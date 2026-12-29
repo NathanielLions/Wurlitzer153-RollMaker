@@ -1,113 +1,210 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Wurlitzer 153 Roll Maker</title>
-<link rel="stylesheet" href="css/style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Wurlitzer 153 Mapper</title>
+    
+    <script src="https://unpkg.com/@tonejs/midi"></script>
+
+    <script src="js/core.js"></script>
+    <script src="js/render.js"></script>
+    <script src="js/luau.js"></script>
+    
+    <link rel="stylesheet" href="css/styles.css">
 </head>
-<body>
-<header>
-  <h1>Wurlitzer 153 Roll Maker</h1>
-  <p>Turn a MIDI into a punched paper roll, set the stops, and send the song to Roblox.</p>
-</header>
-<main>
+<body class="hide-midi-vals">
 
-<section id="s-song">
-  <h2>Song</h2>
-  <div id="drop" class="drop">
-    <p><button class="main" id="pick">Open a MIDI file</button> or drop one here</p>
-    <input type="file" id="file" accept=".mid,.midi" hidden>
-    <details id="paste">
-      <summary>Open a song string instead</summary>
-      <textarea id="instr" rows="4" spellcheck="false" aria-label="Song string" placeholder="0,1,22|500,-22"></textarea>
-      <button id="readstr">Read the string</button>
-    </details>
-  </div>
-  <p id="msg" class="msg" role="status"></p>
-  <div id="songbox" hidden>
-    <div class="row">
-      <label class="grow">Title <input id="title" type="text"></label>
-      <span id="facts" class="facts"></span>
+    <h1>Wurlitzer 153 Studio MIDI Mapper</h1>
+
+    <div class="tabs-nav">
+        <button class="tab-btn active" id="tab-import" onclick="openTab('page-import', this)">1. Import & Routing</button>
+        <button class="tab-btn" id="tab-editor" onclick="openTab('page-editor', this)">2. Editor</button>
+        <button class="tab-btn" id="tab-export" onclick="openTab('page-export', this)">3. History & Export</button>
+        <button class="tab-btn" id="tab-settings" onclick="openTab('page-settings', this)">4. Settings</button>
+        <button class="tab-btn" id="tab-roll" onclick="openTab('page-roll', this)">5. Paper Roll & String</button>
     </div>
-    <details id="parts">
-      <summary>Which track plays what</summary>
-      <div class="scroll"><table><thead><tr><th>Track</th><th>Notes</th><th>Range</th><th>Plays as</th></tr></thead><tbody id="partrows"></tbody></table></div>
-      <div class="row">
-        <label>Move all notes by <input id="shift" type="number" min="-24" max="24" value="0"> half steps</label>
-        <button id="best">Find the best key</button>
-        <label>Notes the organ doesn’t have <select id="missing"><option value="skip">Leave out</option><option value="near">Use the nearest pipe</option></select></label>
-      </div>
-      <p class="hint">Changing anything here reads the MIDI again and resets the stops below.</p>
-    </details>
-    <div id="report"></div>
-  </div>
-</section>
 
-<section id="s-stops" hidden>
-  <h2>Stops</h2>
-  <p class="hint">Drag along a stop’s row to switch it on. Start on a part that is already on to switch it off. Click in the notes to move the playhead.</p>
-  <div class="row bar">
-    <button class="main" id="play">Play</button>
-    <span id="clock" class="clock">0:00.0</span>
-    <button id="undo" disabled>Undo</button>
-    <label>Zoom <input id="zoom" type="range" min="0" max="100" value="25"></label>
-    <span class="grow"></span>
-    <button id="fontbtn">Load soundfont</button><input type="file" id="font" accept=".sf2" hidden>
-    <span id="fontname" class="hint">Using simple tones</span>
-  </div>
-  <div id="view" tabindex="0" aria-label="Notes and stops over time"><div id="wide"><canvas id="roll"></canvas></div></div>
-  <div id="stoplist"></div>
-  <div class="row"><button id="savemid" class="main">Save the MIDI</button><span class="hint">One track per rank, the same layout as your other 153 songs.</span></div>
-</section>
+    <div id="page-import" class="tab-content active">
+        <div id="upload-panel" class="panel" style="text-align: center; padding: 40px 20px;">
+            <h3>Select a MIDI File to Begin</h3>
+            <p style="color: #7f8c8d; margin-bottom: 20px;">Load your standard MIDI file to start mapping Wurlitzer stops.</p>
+            <input type="file" id="midi-upload" accept=".mid,.midi" style="font-size: 1.1em; padding: 10px; border: 2px dashed #3498db; border-radius: 8px; background: var(--manual-bg); color: var(--text-color); cursor: pointer;">
+        </div>
 
-<section id="s-paper" hidden>
-  <h2>Paper roll</h2>
-  <div class="row fields">
-    <label>Picture size <select id="size">
-      <option value="1024x1024">1024 × 1024</option>
-      <option value="1024x4096" selected>1024 × 4096</option>
-      <option value="2048x4096">2048 × 4096</option>
-      <option value="4096x4096">4096 × 4096</option>
-      <option value="1024x7999">1024 × 7999</option>
-      <option value="own">Other…</option></select></label>
-    <span id="own" hidden><label>Width <input id="pw" type="number" min="256" max="7999" value="1024"></label> <label>Height <input id="ph" type="number" min="256" max="7999" value="4096"></label></span>
-    <label>Holes <select id="holes"><option value="clear">See-through</option><option value="dark">Dark</option></select></label>
-    <label>Long notes <select id="style"><option value="chain">Slots with bridges</option><option value="slot">One long slot</option></select></label>
-    <label>Paper <input id="color" type="color" value="#dcbc7c"></label>
-    <label>Paper speed <input id="speed" type="number" min="2" max="150" step="any" value="8.3"> ft/min</label>
-    <label>or <input id="pxs" type="number" min="20" max="8000" step="any"> pixels/second</label>
-    <button id="realspeed">Real 153 speed</button>
-    <label>Blank start <input id="lead" type="number" min="0.3" max="30" step="0.1" value="0.5"> s</label>
-    <label>Song starts at the <select id="start"><option value="bottom">Bottom</option><option value="top">Top</option></select></label>
-    <label><input id="mirror" type="checkbox"> Mirror (seen from the front)</label>
-    <label><input id="lines" type="checkbox"> Guide lines</label>
-    <label><input id="rewind" type="checkbox"> Rewind hole at the end</label>
-  </div>
-  <p id="paperinfo" class="hint"></p>
-  <p id="spininfo" class="hint"></p>
-  <p id="sizewarn" class="warn" hidden></p>
-  <div class="row"><button class="main" id="savezip">Save all pictures</button><button id="savetest">Save a sharpness test picture</button><span id="zipmsg" class="hint" role="status"></span></div>
-  <p class="hint">To see what Roblox really shows, upload the test picture first and look at it up close. If the top block has clean black and white stripes, it is at full size. If it is plain gray, Roblox shrank it: use 1024 × 1024 pictures, which stay just as sharp but need four times as many.</p>
-  <div id="tiles"></div>
-</section>
+        <div id="routing-panel" class="panel" style="display: none;">
+            <h3>Track Routing & Channel Setup</h3>
+            <p style="color: #7f8c8d; margin-bottom: 20px;">Assign your imported MIDI channels to the correct Wurlitzer manuals. This ensures the exported file has the correct channel structure (Ch 2-5 and 10) and descriptive DAW instruments (e.g. Electric Piano, Trumpet).</p>
+            
+            <div id="routing-list" style="display: flex; flex-direction: column; gap: 8px;">
+                </div>
 
-<section id="s-roblox" hidden>
-  <h2>Roblox</h2>
-  <p class="hint">The string holds every hole in the roll. <b>+hole</b> opens it, <b>−hole</b> closes it, and the first number is the milliseconds since the last event.</p>
-  <textarea id="outstr" rows="5" readonly spellcheck="false" aria-label="Song string"></textarea>
-  <div class="row"><button class="main" id="copy">Copy the string</button><span id="strinfo" class="hint"></span></div>
-  <div class="row"><button class="main" id="saverbx">Save the Roblox file</button><span class="hint">A folder with the song, the decoder, the moving paper and a script that plays the organ. Put it in ServerScriptService.</span></div>
-  <p class="hint">To show the paper, upload the pictures and put their <b>image</b> ids, in order, in the Song script. The id of a decal is a different number and doesn’t work there.</p>
-  <details><summary>Copy the scripts one at a time</summary>
-    <div class="row"><button data-src="PLAYER">Copy OrganPlayer (decoder)</button><button data-src="ROLL">Copy RollDisplay (paper)</button><button data-src="SCRIPT">Copy PlaySong</button><button data-src="SONG">Copy Song</button></div>
-  </details>
-</section>
-</main>
-<script src="js/core.js"></script>
-<script src="js/render.js"></script>
-<script src="js/luau.js"></script>
-<script src="js/sound.js"></script>
-<script src="js/app.js"></script>
+            <button class="nudge-btn" onclick="applyRoutingAndStart()" style="background: #2ecc71; color: white; width: 100%; margin-top: 25px; font-size: 1.1em; padding: 12px; font-weight: bold; border: none;">Confirm Routing & Open Editor</button>
+        </div>
+    </div>
+
+    <div id="page-editor" class="tab-content">
+        
+        <div class="transport-bar">
+            <button class="nudge-btn" id="play-btn" onclick="togglePlay()" style="background: #2ecc71; color: white; width: 120px; font-size: 1.1em; padding: 8px; border:none;">▶ Play</button>
+            <button class="nudge-btn" onclick="stopPlayback()" style="background: #e74c3c; color: white; width: 120px; font-size: 1.1em; padding: 8px; border:none;">■ Stop</button>
+            <span id="audio-status" style="font-size: 0.9em; color: var(--text-color); margin-left: 10px; font-weight: bold;">🔊 Initializing Audio Engine...</span>
+        </div>
+
+        <div class="panel" style="border: 2px solid #3498db;">
+            <canvas id="piano-roll"></canvas>
+            
+            <div class="slider-wrapper">
+                <input type="range" id="tick-slider" min="0" value="0" disabled>
+            </div>
+
+            <div id="channel-filters"></div>
+            
+            <div class="controls-row">
+                <div class="nudge-group">
+                    <button class="nudge-btn" onclick="nudgeSeconds(-1)">-1 Sec</button>
+                    <button class="nudge-btn" onclick="nudgeBeats(-1)">-1 Beat</button>
+                    <button class="nudge-btn" onclick="nudgeTicks(-10)">-10 Ticks</button>
+                    <span style="font-size: 1.2em; font-weight: bold; min-width: 140px; text-align: center; color: #3498db;"><span id="time-label">Tick</span>: <span id="current-tick">0</span></span>
+                    <button class="nudge-btn" onclick="nudgeTicks(10)">+10 Ticks</button>
+                    <button class="nudge-btn" onclick="nudgeBeats(1)">+1 Beat</button>
+                    <button class="nudge-btn" onclick="nudgeSeconds(1)">+1 Sec</button>
+                </div>
+                
+                <div class="zoom-group">
+                    <strong>Zoom:</strong>
+                    <input type="range" id="zoom-slider" class="zoom-slider" min="1" max="100" value="1" disabled>
+                    <span id="zoom-level">1x</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="panel" style="background: var(--bg-color);">
+            <h3>Organ Registration Dashboard</h3>
+            <div class="registration-flex">
+                <div id="col-countermelody" style="display: flex; flex-direction: column; gap: 15px; flex: 1 1 200px;"></div>
+                <div id="col-accomp-trumpet" style="display: flex; flex-direction: column; gap: 15px; flex: 1 1 200px;"></div>
+                <div id="col-bass-exp" style="display: flex; flex-direction: column; gap: 15px; flex: 1 1 200px;"></div>
+                <div id="col-pistons" style="display: flex; flex-direction: column; gap: 15px; flex: 1 1 200px;"></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-export" class="tab-content">
+        <div class="panel">
+            <button class="export-btn" id="export-btn" onclick="exportMidi()">Download Ready MIDI</button>
+            
+            <h3>Event History Log</h3>
+            <div class="log-container">
+                <table>
+                    <thead><tr><th id="log-time-header">Tick</th><th>Div</th><th>Action</th><th>Undo</th></tr></thead>
+                    <tbody id="log-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="page-settings" class="tab-content">
+        <div class="panel">
+            <h3>Workflow Settings</h3>
+            <div class="settings-row" style="margin-bottom: 15px; padding-bottom: 15px; border-bottom: 1px solid var(--border-color);">
+                <span style="font-weight: bold; color: #f1c40f;">Timeline Display Format</span>
+                <select id="time-format-select" onchange="updateTimeFormat(this.value)" class="mapping-input" style="width: 200px; cursor: pointer; font-size: 1em;">
+                    <option value="ticks" selected>Ticks</option>
+                    <option value="time">Time (MM:SS)</option>
+                    <option value="measures">Measures (Bar:Beat)</option>
+                </select>
+            </div>
+            <div class="settings-row">
+                <span>Enable Dark Mode</span>
+                <label class="switch">
+                    <input type="checkbox" id="dark-mode-toggle" onchange="toggleDarkMode(this.checked)">
+                    <span class="slider-switch swell-bg"></span>
+                </label>
+            </div>
+            <div class="settings-row">
+                <span>Show MIDI Numbers (e.g., Ch 2, 66)</span>
+                <label class="switch">
+                    <input type="checkbox" id="show-midi-toggle" onchange="toggleMidiVals(this.checked)">
+                    <span class="slider-switch swell-bg"></span>
+                </label>
+            </div>
+            <div class="settings-row">
+                <span>Notes the Organ Has No Pipe For</span>
+                <select id="missing-notes" onchange="setMissingNotes(this.value)" class="mapping-input" style="width: 200px; cursor: pointer; font-size: 1em;">
+                    <option value="skip" selected>Leave Out</option>
+                    <option value="near">Use the Nearest Pipe</option>
+                </select>
+            </div>
+            <div class="settings-row">
+                <span>Apply Coupled Registers</span>
+                <label class="switch">
+                    <input
+                    type="checkbox"
+                    id="coupled-registers-switch"
+                    checked
+                    onchange="toggleCoupledRegisters(this.checked)"
+        >
+        <span class="slider-switch swell-bg"></span>
+    </label>
+</div>
+        </div>
+
+        <div class="panel">
+            <h3>Custom CC Mapping & Pistons</h3>
+            <div id="settings-mapping-container"></div>
+        </div>
+    </div>
+
+    <div id="page-roll" class="tab-content">
+        <div class="panel">
+            <button class="export-btn" id="roll-btn" onclick="downloadRoll()">Download Roll Pictures</button>
+
+            <h3>Paper Roll</h3>
+            <p id="roll-info" style="color: #7f8c8d; margin-bottom: 20px;">Load a MIDI file first.</p>
+            <div class="settings-row">
+                <span>Paper Speed (Pixels per Second, Real 153: 243)</span>
+                <input type="number" id="roll-speed" class="mapping-input" style="width: 188px; font-size: 1em;" min="20" max="4000" value="243" onchange="buildRollPage()">
+            </div>
+            <div class="settings-row">
+                <span>Holes</span>
+                <select id="roll-holes" class="mapping-input" style="width: 200px; cursor: pointer; font-size: 1em;" onchange="buildRollPage()">
+                    <option value="clear" selected>See-Through</option>
+                    <option value="dark">Dark</option>
+                </select>
+            </div>
+            <div class="settings-row">
+                <span>Song Starts At</span>
+                <select id="roll-start" class="mapping-input" style="width: 200px; cursor: pointer; font-size: 1em;" onchange="buildRollPage()">
+                    <option value="bottom" selected>Bottom</option>
+                    <option value="top">Top</option>
+                </select>
+            </div>
+            <div class="log-container" id="roll-pictures" style="display: flex; gap: 10px; padding: 10px; max-height: none; overflow-x: auto; background: var(--manual-bg);"></div>
+        </div>
+
+        <div class="panel">
+            <h3>MIDI to String</h3>
+            <p id="string-info" style="color: #7f8c8d;">Load a MIDI file first.</p>
+            <textarea id="string-out" class="mapping-input" rows="5" readonly spellcheck="false" aria-label="Song string" style="width: 100%; box-sizing: border-box; text-align: left; font-family: monospace;"></textarea>
+            <div class="nudge-group" style="margin-top: 10px;">
+                <button class="nudge-btn" id="string-copy" onclick="copyString()">Copy String</button>
+                <button class="nudge-btn" onclick="downloadString()">Download String</button>
+                <button class="nudge-btn" onclick="downloadRoblox()">Download Roblox File (Song + Decoder)</button>
+            </div>
+        </div>
+
+        <div class="panel">
+            <h3>String to MIDI</h3>
+            <p style="color: #7f8c8d;">Paste a song string to decode it and open it in the Editor.</p>
+            <textarea id="string-in" class="mapping-input" rows="3" spellcheck="false" aria-label="String to decode" style="width: 100%; box-sizing: border-box; text-align: left; font-family: monospace;"></textarea>
+            <div class="nudge-group" style="margin-top: 10px;">
+                <button class="nudge-btn" onclick="loadString()">Decode & Open in Editor</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="module" src="js/main.js"></script>
+
 </body>
 </html>

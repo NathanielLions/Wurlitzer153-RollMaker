@@ -1,35 +1,58 @@
-// node test/ui.js song.mid font.sf2 outdir : drives the page in a real browser.
-const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
-const [mid, font, out] = process.argv.slice(2);
-const diff = (a, b) => { a = a.split('|'); b = b.split('|'); const i = a.findIndex((x, k) => x !== b[k]); return i < 0 && a.length === b.length ? 'same' : ['differs', a.length, b.length, i, a.slice(i, i + 3), b.slice(i, i + 3)]; };
+// node test/ui.js libs original outfolder song.mid : drives this page and MIDIMapper166 side by side in a browser.
+// libs = a folder with spessa.js (spessasynth_lib bundled as a module) and node_modules (@tonejs/midi, spessasynth_lib).
+const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
+const [lib, original, out, song] = process.argv.slice(2);
+const C = require('../js/core.js');
+const serve = dir => new Promise(ok => { const s = http.createServer((q, r) => { const u = decodeURIComponent(q.url.split('?')[0]), f = u.startsWith('/lib/') ? lib + u.slice(4) : path.join(dir, u === '/' ? 'index.html' : u); if (!fs.existsSync(f)) { r.writeHead(404); return r.end(); } r.writeHead(200, { 'content-type': { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css' }[path.extname(f)] || 'application/octet-stream' }); if (/main\.js$/.test(f)) return r.end(fs.readFileSync(f, 'utf8').replace(/"https:.*esm"/, '"/lib/spessa.js"').replace(/"https:.*processor.min.js"/, '"/lib/node_modules/spessasynth_lib/dist/spessasynth_processor.min.js"')); fs.createReadStream(f).pipe(r); }).listen(0, () => ok('http://localhost:' + s.address().port)); });
 (async () => {
-  const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 1200, height: 900 }, acceptDownloads: true }), errs = [];
-  p.on('pageerror', e => errs.push(e.message)); p.on('console', m => m.type() === 'error' && errs.push(m.text()));
-  await p.goto('file://' + path.resolve(__dirname, '../index.html'));
-  const grab = async sel => { const [d] = await Promise.all([p.waitForEvent('download', { timeout: 120000 }), p.click(sel)]); const f = path.join(out, d.suggestedFilename()); await d.saveAs(f); return f; };
-  await p.setInputFiles('#file', mid); await p.waitForTimeout(1500);
-  await p.screenshot({ path: out + '/a.png', fullPage: true });
-  console.log(await p.textContent('#facts'), '|', await p.textContent('#paperinfo'), '|', await p.textContent('#strinfo'));
-  const before = await p.inputValue('#outstr');
-  // drag a stop off, look at the change, undo it
-  const box = await p.locator('#roll').boundingBox();
-  await p.mouse.move(box.x + 300, box.y + 37); await p.mouse.down(); await p.mouse.move(box.x + 420, box.y + 37, { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(600);
-  console.log('stops after drag', await p.evaluate(() => document.querySelectorAll('.stop')[0].querySelectorAll('.span').length));
-  const mid2 = await grab('#savemid'), edited = await p.inputValue('#outstr');
-  console.log('string changed', edited !== before); await p.click('#undo'); await p.waitForTimeout(500);
-  console.log('undo restores', diff(before, await p.inputValue('#outstr')));
-  await p.setInputFiles('#file', mid2); await p.waitForTimeout(800);
-  console.log('saved MIDI reopens to the same roll', diff(edited, await p.inputValue('#outstr')));
-  await p.fill('#instr', before, { force: true }).catch(async () => { await p.click('#paste summary'); await p.fill('#instr', before); });
-  await p.evaluate(() => { document.getElementById('paste').open = true; }); await p.click('#readstr'); await p.waitForTimeout(800);
-  console.log('string reopens to the same roll', diff(before, await p.inputValue('#outstr')));
-  await p.setInputFiles('#file', mid); await p.waitForTimeout(800);
-  console.log(await grab('#savezip'), await grab('#saverbx'));
-  await p.setInputFiles('#font', font); await p.waitForTimeout(1500); console.log(await p.textContent('#fontname'));
-  await p.evaluate(b => { window.__b = b; }, [...fs.readFileSync(mid)]);
-  console.log('sound level', await p.evaluate(async () => { const m = Organ.parseMidi(new Uint8Array(window.__b)), s = Organ.buildSong(m, Organ.guessRoles(m), {}); const d = await Sound.test(s, 60, 8); let e = 0, k = 0; for (const x of d) { e += x * x; k = Math.max(k, Math.abs(x)); } return [Math.sqrt(e / d.length).toFixed(3), k.toFixed(2)]; }));
-  await p.click('#play'); await p.waitForTimeout(1500); console.log('clock while playing', await p.textContent('#clock')); await p.click('#play');
-  await p.setViewportSize({ width: 390, height: 800 }); await p.waitForTimeout(400); await p.screenshot({ path: out + '/m.png' });
-  console.log('sideways scroll on phone', await p.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), 'errors', errs);
-  await b.close();
+  const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+  const js = f => ({ contentType: 'text/javascript', headers: { 'access-control-allow-origin': '*' }, body: fs.readFileSync(f) });
+  const open = async (url, name) => {
+    const x = await b.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true }), p = await x.newPage(); p.errs = []; p.setDefaultTimeout(8000);
+    p.on('pageerror', e => p.errs.push(e.message)); p.on('console', m => m.type() === 'error' && p.errs.push(m.text())); p.on('dialog', d => { p.errs.push('dialog ' + d.message()); d.accept(); });
+    await x.route(/unpkg|jsdelivr/, r => { const u = r.request().url(); r.fulfill(/tonejs/.test(u) ? js(lib + '/node_modules/@tonejs/midi/build/Midi.js') : /processor/.test(u) ? js(lib + '/node_modules/spessasynth_lib/dist/spessasynth_processor.min.js') : /tinysynth/.test(u) ? js(lib + '/node_modules/webaudio-tinysynth/webaudio-tinysynth.js') : js(lib + '/spessa.js')); });
+    await p.addInitScript(() => { const C = AudioNode.prototype.connect; AudioNode.prototype.connect = function (d, ...r) { if (d === this.context.destination) { const a = this.context.createAnalyser(); a.fftSize = 32768; C.call(this, a); window.__peak = () => { const f = new Float32Array(32768); a.getFloatTimeDomainData(f); return Math.max(...f.map(Math.abs)); }; } return C.call(this, d, ...r); }; });
+    await p.goto(url); await p.waitForTimeout(300);
+    const shot = n => p.screenshot({ path: `${out}/${name}-${n}.png`, fullPage: true });
+    await shot('1-import'); await p.setInputFiles('#midi-upload', song); await p.waitForTimeout(500);
+    if (await p.locator('#import-modal').isVisible()) { await shot('1b-modal'); await p.click('text=Modify Existing'); }
+    await shot('1c-routing'); await p.click('text=Confirm Routing'); await p.waitForTimeout(500);
+    await p.waitForFunction(() => /Ready|failed/.test(document.getElementById('audio-status').innerText), null, { timeout: 60000 });
+    await shot('2-editor'); await p.click('#tab-export'); await p.waitForTimeout(400); await shot('3-export'); await p.click('#tab-settings'); await p.waitForTimeout(400); await shot('4-settings');
+    p.shot = shot; return p;
+  };
+  const [a, n] = await Promise.all([open(await serve(original), 'old'), open(await serve(path.join(__dirname, '..')), 'new')]);
+  console.log('original errors', a.errs, '\nnew errors', n.errs);
+  const save = async (sel, f) => { const [d] = await Promise.all([n.waitForEvent('download', { timeout: 60000 }), n.click(sel)]); await d.saveAs(out + '/' + f); return d.suggestedFilename(); };
+  await n.click('#tab-roll'); await n.waitForTimeout(500); await n.shot('5-roll');
+  console.log(await n.innerText('#roll-info')); console.log(await n.innerText('#string-info'));
+  const str = await n.inputValue('#string-out');
+  const m = C.parseMidi(fs.readFileSync(song)), want = C.encodeString(C.rollHoles(C.buildSong(m, C.guessRoles(m), {}), {}));
+  const same = (x, y, w) => { const f = s => C.decodeString(s).sort((a, b) => a.hole - b.hole || a.t0 - b.t0), A = f(x), B = f(y); let bad = 0, max = 0; A.forEach((h, i) => { const g = B[i]; if (!g || g.hole !== h.hole) bad++; else max = Math.max(max, Math.abs(g.t0 - h.t0), Math.abs(g.t1 - h.t1)); }); console.log(w, A.length, B.length, 'wrong hole', bad, 'largest time difference', max.toFixed(3)); };
+  same(want, str, 'page string vs MIDI:');
+  console.log(await save('#roll-btn', 'roll.zip'), await save('text=Download String', 's.txt'), await save('text=Download Roblox', 's.rbxmx'));
+  // play, and check that sound comes out
+  await n.click('#tab-editor'); await n.click('#play-btn'); await n.waitForTimeout(4000); await n.shot('2b-playing');
+  console.log('loudest sample', await n.evaluate(() => window.__peak ? window.__peak() : 'not measured')); console.log('slider after 4 s', await n.inputValue('#tick-slider')); await n.click('text=■ Stop');
+  // stops: register switch, piston, saving and opening again
+  const at = async t => { await n.evaluate(t => { const s = document.getElementById('tick-slider'); s.value = t; s.dispatchEvent(new Event('input')); }, t); };
+  const max = +await n.getAttribute('#tick-slider', 'max');
+  const on = () => n.evaluate(() => [...document.querySelectorAll('#page-editor input[type=checkbox]')].filter(x => x.checked).map(x => x.id.replace('coupled-register-', '')).join(', '));
+  await at(Math.round(max / 3)); console.log('on:', await on());
+  await n.locator('[id="coupled-register-Bell Register"]').evaluate(x => x.click()); console.log('bells flipped:', await on());
+  await at(Math.round(max / 3) + 20); await n.click('text=Forte'); console.log('Forte:', await on()); await n.shot('2c-forte');
+  await at(Math.round(max / 2)); await n.click('text=General Cancel'); console.log('General Cancel:', await on());
+  await n.click('#tab-roll'); const s1 = await n.inputValue('#string-out'); console.log(await n.innerText('#roll-info'));
+  await n.click('#tab-export'); console.log(await save('#export-btn', 'again.mid'));
+  await n.click('#tab-import'); await n.setInputFiles('#midi-upload', []); await n.reload(); await n.setInputFiles('#midi-upload', out + '/again.mid'); await n.waitForTimeout(500);
+  await n.click('text=Modify Existing'); console.log('remap shown', await n.locator('#remap-modal').count()); await n.click('text=Confirm Routing'); await n.click('#tab-roll'); await n.waitForTimeout(300);
+  same(s1, await n.inputValue('#string-out'), 'saved MIDI opened again:');
+  await n.fill('#string-in', s1); await n.click('text=Decode & Open'); await n.waitForTimeout(500); await n.click('#tab-roll'); await n.waitForTimeout(300);
+  same(s1, await n.inputValue('#string-out'), 'string opened again:');
+  await n.fill('#string-in', 'hello'); await n.click('text=Decode & Open');
+  // settings
+  await n.click('#tab-settings'); await n.locator('#dark-mode-toggle').evaluate(x => x.click()); await n.locator('#show-midi-toggle').evaluate(x => x.click()); await n.selectOption('#missing-notes', 'near'); await n.selectOption('#time-format-select', 'time'); await n.shot('4b-dark');
+  await n.click('#page-settings >> text=Forte'); await n.click('text=Reset to Default'); await n.locator('#coupled-registers-switch').evaluate(x => x.click()); await n.click('#tab-editor'); await n.shot('2d-dark'); await n.setViewportSize({ width: 390, height: 844 }); await n.shot('2e-phone');
+  await n.locator('#stop-44').evaluate(x => x.click()); await n.click('#tab-roll'); console.log(await n.innerText('#roll-info')); await n.shot('5b-phone');
+  console.log('new errors at the end', n.errs); await b.close(); process.exit();
 })();

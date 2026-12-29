@@ -1,15 +1,18 @@
-# Wurlitzer 153 Roll Maker
+# Wurlitzer 153 Studio MIDI Mapper
 
-Turns a MIDI file into a punched paper roll for the Wurlitzer 153 band organ (the 54-hole Style 150 roll), and into a song string that Roblox can play.
+A copy of [MIDIMapper166](https://github.com/NathanielLions/MIDIMapper166) for the Wurlitzer 153, with one extra tab that makes the paper roll pictures and the song string.
 
-Open `index.html` in a browser. There is nothing to install. It also works as a web page with GitHub Pages: Settings > Pages > Deploy from a branch > `main`. On a free GitHub account the repository has to be public for that.
+It has to be opened as a web page (for example with GitHub Pages), because the page loads `Wurlitzer153.sf2` and its libraries. `node build-single.js` makes one big file that opens with a double click and works offline.
 
-## What it does
+## What is different from MIDIMapper166
 
-- **Song:** opens a MIDI with one track per rank, or any other MIDI after you choose what each track plays. It lists what the real organ can't do.
-- **Stops:** drag to switch the stops on and off, listen, then save the MIDI.
-- **Paper roll:** draws the roll as PNG pictures that join end to end.
-- **Roblox:** gives you the song string, and a `.rbxmx` file with the song, the decoder, the moving paper and a script that plays the organ.
+- The divisions, ranks, note ranges, pistons and sounds are the 153's.
+- The registers are the roll's three stop holes. Every other rank, and the drums, are always on, because the real organ has no stop for them. There is no tremulant and no accordion.
+- Hole 1 also works the swell shutters, so they follow the Cello Register.
+- The routing list makes a first choice from the track names. A MIDI with one track per rank also gets its stops written for it.
+- Notes without a pipe are silent, or move to the nearest pipe (Settings).
+- The register switches follow the song while it plays.
+- Tab 5: roll pictures (1024 x 4096), MIDI to string, string to MIDI, and a Roblox file with the song and its decoder.
 
 ## The string
 
@@ -33,13 +36,13 @@ Open `index.html` in a browser. There is nothing to install. It also works as a 
 
 Stops stay on after their hole passes. Only hole 4 switches them off, and it switches off all three, so the app punches the others again. A stop drops 0.2 seconds after hole 4 opens unless its hole is punched first; that delay is this app's choice.
 
-## Paper speed and spools
+## Paper speed
 
-The default is 8.3 feet of paper a minute, which is about 243 pixels a second at 1024 pixels wide. You can type either number. On the real organ the take-up spool turns at one speed, so the paper gets faster as the spool fills. Here the paper keeps one speed and the spools change instead: `RollDisplay.Spools(roll, time, length)` gives both angles and thicknesses. The paper thickness (0.003") is an estimate.
+The default is 243 pixels a second, which is the real roll's 8.3 feet a minute at 1024 pixels wide. In Roblox, `RollDisplay` moves the paper and `RollDisplay.Spools(roll, time, length)` gives both spools' angles and thicknesses. If the holes jump or run upwards there, set `RollDisplay.Direction = -1`. Use image ids, not decal ids.
 
-## Showing the paper in Roblox
+## Credits
 
-`RollDisplay` uses `Texture` objects, because Roblox names textures and decals, not screen images, as able to show 4096 pixel pictures. Use image ids, not decal ids. "Save a sharpness test picture" makes a picture that shows whether an upload was shrunk. If the holes jump or run upwards, set `RollDisplay.Direction = -1`.
+The soundfont is built from samples in the w165RO, w150RO, PellOrgan, Gio Organ and Virtual166 soundfonts, by Rich Olsen, David Back and others.
 
 ## Sources
 
@@ -50,4 +53,4 @@ Hole order, spacing (0.1227"), paper width (7"), punch (0.07") and speed (8.3 ft
 - `node test/round.js song.mid` checks that a saved MIDI and a string open again as the same roll.
 - `node test/luau.js path/to/luau song.mid` runs the Roblox decoder in real Luau and compares every pipe note.
 - `node test/roll.js path/to/luau` checks the moving paper and the spools.
-- `node test/ui.js song.mid font.sf2 outfolder` drives the page in a browser (needs Playwright).
+- `node test/ui.js libs MIDIMapper166 outfolder song.mid` drives this page and the original in a browser (needs Playwright).

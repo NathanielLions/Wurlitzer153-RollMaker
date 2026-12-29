@@ -185,18 +185,6 @@ function placeKey(section, key, missing) {
   return { key: 0 };
 }
 
-function bestShift(midi, roles) {
-  let best = 0, bs = -1;
-  for (const s of [0, 1, -1, 2, -2, 3, -3, 4, -4, 5, -5, 6, -6]) {
-    let ok = 0;
-    midi.parts.forEach((p, i) => { for (const n of p.notes) for (const sec of sectionsOf(roles[i], n.key + s)) {
-      const r = placeKey(sec, n.key + s, 'skip'); if (r.key && !r.sub) ok++;
-    } });
-    if (ok > bs) { bs = ok; best = s; }
-  }
-  return best;
-}
-
 // ---------- MIDI -> song ----------
 // song = { title, map, metas, notes:[{hole,t0,t1}], stops:{1:[[on,off]..],2:..,3:..}, len, report:[..] }
 const GAP = 0.045;          // paper left between two holes in one lane, in seconds
@@ -456,6 +444,6 @@ function writeMidi(song) {
   return out;
 }
 
-const api = { NOTES, noteName, SECTIONS, HOLES, RANKS, STOPS, ROLES, SNARE, DRUM, CANCEL, REWIND, CANCEL_DELAY, parseMidi, tempoMap, guessRoles, bestShift, buildSong, tidyStops, paintStop, stopPunches, rollHoles, rankNotes, encodeString, decodeString, songFromHoles, writeMidi };
+const api = { NOTES, noteName, SECTIONS, HOLES, RANKS, STOPS, ROLES, SNARE, DRUM, CANCEL, REWIND, CANCEL_DELAY, parseMidi, tempoMap, guessRoles, placeKey, buildSong, tidyStops, paintStop, stopPunches, rollHoles, rankNotes, encodeString, decodeString, songFromHoles, writeMidi };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Organ = api;
 })(typeof self !== 'undefined' ? self : this);
