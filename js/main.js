@@ -3385,16 +3385,20 @@ window.downloadRoll = async function() {
     button.disabled = false;
 };
 
-window.copyString = async function() {
-    if (!roll) return;
-    const box = document.getElementById('string-out');
-    const button = document.getElementById('string-copy');
+async function copyText(text, id, name) {
+    const button = document.getElementById(id);
     let copied = true;
-    try { await navigator.clipboard.writeText(box.value); }
-    catch (err) { box.select(); copied = document.execCommand('copy'); }
+    try { await navigator.clipboard.writeText(text); }
+    catch (err) {
+        const box = document.createElement('textarea');
+        box.value = text; document.body.appendChild(box); box.select();
+        copied = document.execCommand('copy'); box.remove();
+    }
     button.innerText = copied ? "Copied!" : "Couldn't copy";
-    setTimeout(() => { button.innerText = "Copy String"; }, 1500);
-};
+    setTimeout(() => { button.innerText = name; }, 1500);
+}
+window.copyString = () => roll && copyText(roll.string, 'string-copy', "Copy String");
+window.copyPictureFix = () => copyText(Luau.FIX_PICTURES, 'fix-copy', "Copy Picture Script");
 
 window.downloadString = function() {
     if (roll) Render.save(new Blob([roll.string], { type: 'text/plain' }), fileName + "_string.txt");

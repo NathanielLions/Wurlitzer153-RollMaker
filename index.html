@@ -207,23 +207,25 @@
                     <button class="nudge-btn" onclick="downloadRoblox()">Download Roblox Song</button>
                     <button class="nudge-btn" onclick="downloadDecoder()">Download Roblox Decoder</button>
                 </div>
-                <p style="color: #7f8c8d;">Players can paste the copied string into the Roblox organ while the game runs. To build a song in, put the Roblox song in Wurlitzer 153 > OrganMusic > Songs. The organ already has the decoder. Put the image ids of the roll pictures, in order, in the song's Images list.</p>
+                <p style="color: #7f8c8d;">For organ version 10, use the paper roll below. In older versions, players can paste the copied string into the organ while the game runs. To build a song into an older organ, put the Roblox song in Wurlitzer 153 > OrganMusic > Songs. The organ already has the decoder. Put the image ids of the roll pictures, in order, in the song's Images list.</p>
             </div>
 
             <div class="export-box">
                 <h3>Roblox Paper Roll</h3>
-                <p style="color: #7f8c8d;">A roll model with the whole song in it: MIDI string, label, picture IDs and the exact length of the paper. It has a tag, Wurlitzer153Roll, so it can go anywhere in your game. Organ version 8 plays paper rolls with one song. Rolls with more songs need the version after it. For version 7 and older, use Download Roblox Song.</p>
+                <p style="color: #7f8c8d;">A roll model with the whole song in it: MIDI string, label, picture IDs and the exact length of the paper. It has a tag, Wurlitzer153Roll, so it can go anywhere in your game. Organ version 10 plays every roll from this page. For version 7 and older, use Download Roblox Song.</p>
                 <p style="color: #7f8c8d;">For a roll with more songs, make a paper roll of each song first. Then open one of them and add the files of the others. Every song keeps its own pictures. A roll holds 30 minutes, about as much as a real one, and one song can be 10 minutes at most.</p>
                 <ol style="color: #7f8c8d; padding-left: 20px;">
                     <li>Download the roll pictures above and upload them to Roblox as decals.</li>
                     <li>Paste their IDs below, picture 1 first. Decal IDs and image IDs both work, and so do links.</li>
                     <li>Download the paper roll. Keep the label, stamps, paper color and speed the same as on the pictures.</li>
+                    <li>Put the roll in your game. If you used Decal IDs, click Copy Picture Script, paste it into the Command Bar in Studio while the game is stopped, and press Enter. It changes them to the Image IDs that the paper needs. Do this again for every new roll.</li>
                 </ol>
                 <p style="color: #7f8c8d;">You can leave the IDs empty and fill in DecalIds later in Studio, under the roll's Attributes. Without them the song plays, but the paper stays still.</p>
                 <textarea id="roll-ids" class="mapping-input" rows="4" spellcheck="false" aria-label="Decal IDs" placeholder="Decal IDs, one per line or with commas" oninput="checkRollIds()" style="width: 100%; box-sizing: border-box; text-align: left; font-family: monospace;"></textarea>
                 <p id="roll-ids-info" style="color: #7f8c8d;"></p>
                 <div class="nudge-group" style="margin-top: 10px;">
                     <button class="nudge-btn" onclick="reverseRollIds()">Reverse ID Order</button>
+                    <button class="nudge-btn" id="fix-copy" onclick="copyPictureFix()">Copy Picture Script</button>
                 </div>
                 <div class="settings-row" style="margin-top: 15px;">
                     <span>Cardboard Box for the Roll</span>

@@ -69,6 +69,8 @@ Hole order, spacing (0.1227"), paper width (7"), punch (0.07") and speed (8.3 ft
 
 "Download Paper Roll" (tab 3) makes a Roblox model with one song in it, sized from the length of its paper. The model has the tag `Wurlitzer153Roll` and holds only data, no scripts. `roblox/RollReader.lua` is the server-side ModuleScript that finds the rolls and checks what is in them; the format is described at its top. Paper thickness (0.0025 inch, give or take 0.0005) and the look of the roll come from a video of an original roll.
 
+Roblox can only show Image IDs on the paper, and an uploaded decal gives a Decal ID. `roblox/FixRollPictures.lua` (the page's "Copy Picture Script" button) changes the IDs in every roll in the place. Paste it into the Command Bar while the game is stopped. It is the same script as in the organ's `setup.lua`.
+
 `node test/model.js path/to/luau roll.rbxmx ...` reads roll files back and runs RollReader on them.
 
 A roll can hold 30 minutes of music (one song: 10 minutes at most) and up to 20 songs: open one song, then add the paper roll files of the others under "More Songs on This Roll". Such a roll has `RollFormat` 2 and a `Songs` folder. With "Cardboard Box for the Roll" on, the roll comes in a black box like the original one, with the label on its end.
