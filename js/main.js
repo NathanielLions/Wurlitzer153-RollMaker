@@ -1838,9 +1838,8 @@ function showRemapModal(unknowns) {
     modal.style.display = 'flex';
 }
 
-window.onload = () => { 
-    createImportModal();
-};
+// Not in window.onload: in the single-file version that has already happened by now.
+createImportModal();
 
 document.getElementById('midi-upload').addEventListener('change', async (e) => {
     const file = e.target.files[0]; if (!file) return;
@@ -3257,6 +3256,9 @@ function fillLabel(title) {
         if (found[1] === "copyright" && !label.year && /^\d{4}$/.test(found[2])) label.year = found[2];
     });
     for (const field in LABEL_FIELDS) document.getElementById('label-' + field).value = label[field] || "";
+
+    // Picture and audio IDs belong to one song.
+    document.getElementById('roll-ids').value = document.getElementById('roll-audio').value = "";
 }
 
 function saveLabel() {
@@ -3341,6 +3343,7 @@ window.buildRollPage = function() {
     document.getElementById('string-out').value = roll.string;
     document.getElementById('string-info').innerText =
         `${roll.string.length.toLocaleString()} characters: milliseconds since the last event, then +hole (opens) or -hole (closes).`;
+    checkRollIds();
 };
 
 function rollPictureName(i) {
@@ -3388,8 +3391,57 @@ window.downloadRoblox = function() {
     const title = document.getElementById('label-title').value.trim() || songTitle();
     const song = Luau.songModules(title, roll.options.end, roll.string, roll.size, roll.options.label, roll.lead)[0];
     song.name = title;
-    Render.save(new Blob([Luau.rbxmx([song])], { type: 'application/xml' }), title.replace(/[^\p{L}\p{N}\- ]+/gu, "").replace(/ /g, "_") + "_song.rbxmx");
+    Render.save(new Blob([Luau.rbxmx([song])], { type: 'application/xml' }), fileSafe(title) + "_song.rbxmx");
 };
+
+// ------------------------------------------
+// The paper roll as a Roblox model  (model.js)
+// ------------------------------------------
+window.checkRollIds = function() {
+    if (!roll) return;
+    const ids = RollModel.readIds(document.getElementById('roll-ids').value);
+    const need = roll.size.tiles;
+    const twice = ids.length - new Set(ids).size;
+
+    let info = ids.length === need ? `✅ All ${need} picture IDs are here.` : `${ids.length} of ${need} picture IDs.`;
+    if (ids.length > need) info = `⚠️ ${ids.length} picture IDs, but this song has ${need} pictures.`;
+    if (twice) info += ` ⚠️ ${twice} of them ${twice === 1 ? 'is' : 'are'} in the list twice.`;
+    document.getElementById('roll-ids-info').innerText = info;
+
+    const inches = roll.options.end * roll.size.studsPerSecond * 12;
+    let size = `${(inches / 12).toFixed(1)} feet of paper. Wound up, the roll is ${RollModel.across(inches).toFixed(2)} inches across, on a ${RollModel.SIZE.tube} inch tube.`;
+    if (roll.string.length > 190000 || roll.options.end > 600) size += " ⚠️ The Roblox organ can't play this song, because it is longer than 10 minutes or 190,000 characters.";
+    document.getElementById('roll-size').innerText = size;
+};
+
+window.reverseRollIds = function() {
+    const box = document.getElementById('roll-ids');
+    box.value = RollModel.readIds(box.value).reverse().join("\n");
+    checkRollIds();
+};
+
+window.downloadPaperRoll = function() {
+    if (!roll) return;
+    const ids = RollModel.readIds(document.getElementById('roll-ids').value);
+    if (ids.length && ids.length !== roll.size.tiles &&
+        !confirm(`This song has ${roll.size.tiles} pictures, but there are ${ids.length} IDs. Download the roll anyway?`)) return;
+
+    const get = field => document.getElementById('label-' + field).value.trim();
+    const title = get('title') || songTitle();
+    const model = RollModel.rbxmx({
+        title, composer: get('composer'), arranger: get('arranger'),
+        label: roll.options.label,
+        labelRows: { px: ROLL_WIDTH, ...Render.labelRows(roll.options.label, ROLL_WIDTH) },
+        length: roll.options.end, leader: roll.lead,
+        studsPerSecond: roll.size.studsPerSecond, tileStuds: roll.size.tileStuds,
+        notes: roll.string, pictures: ids,
+        audio: RollModel.readIds(document.getElementById('roll-audio').value)[0],
+        color: [205, 200, 190].map((tint, i) => Math.round(parseInt(ROLL_COLOR.slice(1 + 2 * i, 3 + 2 * i), 16) * tint / 255))   // dimmed like the paper in the organ
+    });
+    Render.save(new Blob([model], { type: 'application/xml' }), fileSafe(title) + "_paper_roll.rbxmx");
+};
+
+const fileSafe = title => title.replace(/[^\p{L}\p{N}\- ]+/gu, "").replace(/ /g, "_");
 
 window.downloadDecoder = function() {
     Render.save(new Blob([Luau.rbxmx(Luau.DECODER)], { type: 'application/xml' }), "Wurlitzer153_decoder.rbxmx");

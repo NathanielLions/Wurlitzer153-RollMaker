@@ -64,3 +64,9 @@ Hole order, spacing (0.1227"), paper width (7"), punch (0.07") and speed (8.3 ft
 - `node test/luau.js path/to/luau song.mid` runs the Roblox decoder in real Luau and compares every pipe note.
 - `node test/roll.js path/to/luau` checks the moving paper and the spools.
 - `node test/ui.js libs MIDIMapper166 outfolder song.mid` drives this page and the original in a browser (needs Playwright).
+
+## Paper rolls
+
+"Download Paper Roll" (tab 5) makes a Roblox model with one song in it, sized from the length of its paper. The model has the tag `Wurlitzer153Roll` and holds only data, no scripts. `roblox/RollReader.lua` is the server-side ModuleScript that finds the rolls and checks what is in them; the format is described at its top. Paper thickness (0.003 inch) is an estimate.
+
+`node test/model.js path/to/luau roll.rbxmx ...` reads roll files back and runs RollReader on them.

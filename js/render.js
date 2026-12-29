@@ -165,5 +165,5 @@ function save(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
-root.Render = { PAPER, cuts, quietJoins, labelPixels, png, layout, drawTile, zip, save };
+root.Render = { PAPER, cuts, quietJoins, labelRows, labelPixels, png, layout, drawTile, zip, save };
 })(self);
