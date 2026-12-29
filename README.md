@@ -44,7 +44,7 @@ The label is printed before the first hole, and the song waits until it has pass
 
 ## In Roblox
 
-"Download Roblox Song" gives one ModuleScript. Put it in `OrganMusic > Songs` of the Roblox organ, whose player already includes the decoder. For another game, "Download Roblox Decoder" gives `OrganPlayer` (string to notes) and `RollDisplay` (moving paper).
+"Download Roblox Song" gives one ModuleScript. Put it in `Wurlitzer 153 > OrganMusic > Songs` of the Roblox organ, whose player already includes the decoder and draws the paper. Players can also paste the bare string in the game. For another game, "Download Roblox Decoder" gives `OrganPlayer` (string to notes) and `RollDisplay` (moving paper).
 
 ## Paper speed
 
