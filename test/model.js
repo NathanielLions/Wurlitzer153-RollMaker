@@ -37,6 +37,7 @@ local s=R.Read(model({${good},DecalIds="1, 99999999999999999999999",Title=5,Labe
 local g={Length=5} local ok={RollFormat=2,PaperSpeed=.1}
 local function many(n) local k={} for i=1,n do k[string.format("Song%02d",i)]=model(g,"1,+5") end return node(ok,{Songs=node({},k,"Folder")},"Model") end
 noAll("no songs folder",node(ok,{},"Model")) noAll("empty songs folder",many(0)) noAll("21 songs",many(21)) assert(#R.ReadAll(many(20)).Songs==20)
+do local k={} for i=1,4 do k[string.format("Song%02d",i)]=model({Length=480},"1,+5") end noAll("32 minutes",node(ok,{Songs=node({},k,"Folder")},"Model")) k.Song04=nil assert(R.ReadAll(node(ok,{Songs=node({},k,"Folder")},"Model")).Length==1440) end
 noAll("one broken song",node(ok,{Songs=node({},{Song01=model(g,"1,+5"),Song02=model({Length=9999},"1,+5")},"Folder")},"Model")) noAll("no speed",node({RollFormat=2},{Songs=node({},{Song01=model(g,"1,+5")},"Folder")},"Model"))
 print("bad",bad)`;
 fs.writeFileSync(d + '/t.luau', t); const o = execFileSync(process.argv[2], ['t.luau'], { cwd: d }).toString(); console.log(o); if (!/bad\t0\b/.test(o)) process.exitCode = 1;

@@ -17,7 +17,8 @@ local RollReader = {}
 
 RollReader.Tag = "Wurlitzer153Roll"
 RollReader.MostLetters = 190000
-RollReader.MostSeconds = 600
+RollReader.MostSeconds = 600 -- for one song
+RollReader.MostRollSeconds = 1800 -- for the whole roll
 RollReader.MostPictures = 60 -- for one song
 RollReader.MostSongs = 20
 
@@ -116,6 +117,7 @@ function RollReader.ReadAll(model)
 		one.Start = length
 		length += one.Length
 	end
+	if length > RollReader.MostRollSeconds + 1 then return nil, "This roll is longer than 30 minutes." end
 	local title = text(model, "Title", 100)
 	return { Title = if title ~= "" then title else songs[1].Title, PaperColor = color(model), Length = length, Songs = songs }
 end

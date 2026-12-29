@@ -3424,9 +3424,9 @@ window.checkRollIds = function() {
     document.getElementById('roll-ids-info').innerText = info;
 
     listRollSongs();
-    const songs = getRollSongs(), length = songs.reduce((t, s) => t + s.length, 0);
+    const songs = getRollSongs(), length = seconds(songs);
     const inches = length * roll.size.studsPerSecond * 12;
-    let size = `${(inches / 12).toFixed(1)} feet of paper. Wound up, the roll is ${RollModel.across(inches).toFixed(2)} inches across, on a ${RollModel.SIZE.tube} inch tube.`;
+    let size = `${clock(length)} of ${clock(RollModel.MOST_SECONDS)} used. ${(inches / 12).toFixed(1)} feet of paper. Wound up, the roll is ${RollModel.across(inches).toFixed(2)} inches across, on a ${RollModel.SIZE.tube} inch tube.`;
     if (roll.string.length > 190000 || roll.options.end > 600) size += " ⚠️ The Roblox organ can't play this song, because it is longer than 10 minutes or 190,000 characters.";
     if (songs.some(s => s.paper !== songs[0].paper)) size += " ⚠️ The songs have different paper colors, so the paper changes color where the next song starts.";
     document.getElementById('roll-size').innerText = size;
@@ -3453,6 +3453,8 @@ function getThisSong() {
     };
 }
 
+const seconds = songs => songs.reduce((t, s) => t + s.length, 0);
+const clock = time => `${Math.floor(Math.round(time) / 60)}:${String(Math.round(time) % 60).padStart(2, '0')}`;
 const getRollSongs = () => rollSongs.map(s => s === THIS_SONG ? getThisSong() : s);
 
 window.addRollFiles = async function(input) {
@@ -3463,6 +3465,8 @@ window.addRollFiles = async function(input) {
             const songs = RollModel.readFile(await file.text(), Organ.decodeString);
             if (rollSongs.length + songs.length > RollModel.MOST_SONGS) throw new Error(`A roll can have ${RollModel.MOST_SONGS} songs at most.`);
             if (songs.some(s => Math.abs(s.studsPerSecond / roll.size.studsPerSecond - 1) > 0.001)) throw new Error("Its paper speed is not the same as this song's. One roll has one speed.");
+            const used = seconds(getRollSongs()), more = seconds(songs);
+            if (used + more > RollModel.MOST_SECONDS) throw new Error(`This doesn't fit. It is ${clock(more)} long, and the roll has ${clock(Math.max(0, RollModel.MOST_SECONDS - used))} left of ${clock(RollModel.MOST_SECONDS)}.`);
             rollSongs.push(...songs);
         } catch (err) {
             alert(`${file.name}: ${err.message}`);
@@ -3476,7 +3480,7 @@ function listRollSongs() {
     document.getElementById('roll-more').style.display = rollSongs.length > 1 ? 'block' : 'none';
     body.innerHTML = '';
     getRollSongs().forEach((song, i) => {
-        const row = body.insertRow(), time = Math.round(song.length);
+        const row = body.insertRow();
         const button = (text, name, off, act) => {
             const b = document.createElement('button');
             b.className = text === 'X' ? 'del-btn' : 'nudge-btn'; b.innerText = text; b.title = name; b.disabled = off;
@@ -3486,7 +3490,7 @@ function listRollSongs() {
         const move = step => () => { const [s] = rollSongs.splice(i, 1); rollSongs.splice(i + step, 0, s); };
         row.insertCell().innerText = i + 1;
         row.insertCell().innerText = song.title + (rollSongs[i] === THIS_SONG ? " (open now)" : "");
-        row.insertCell().innerText = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`;
+        row.insertCell().innerText = clock(song.length);
         row.insertCell().innerText = song.pictures.length || "None yet";
         row.insertCell().append(button('▲', 'Move up', i === 0, move(-1)), ' ', button('▼', 'Move down', i === rollSongs.length - 1, move(1)));
         row.insertCell().append(rollSongs[i] === THIS_SONG ? '' : button('X', 'Remove', false, () => rollSongs.splice(i, 1)));

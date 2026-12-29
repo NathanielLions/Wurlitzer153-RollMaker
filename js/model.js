@@ -3,6 +3,8 @@
 (function (root) {
 'use strict';
 const TAG = 'Wurlitzer153Roll', BOX_TAG = 'Wurlitzer153RollBox', MOST_SONGS = 20, FOOT = 1 / 12;   // 1 stud = 1 foot
+// How much a roll holds: the one in the video is 3.7 inches across, which is about 27 minutes of paper.
+const MOST_SECONDS = 30 * 60;
 // Inches. Tube: Mechanical Music Digest, "Identifying Music Rolls". Paper thickness: measured from a video of an original
 // roll (the take-up spool grows from 2.9 to 3.1 inches in four minutes), so about 0.0025, give or take 0.0005.
 const SIZE = { width: 7, inside: 2, tube: 2.25, thick: 0.0025 };
@@ -215,6 +217,6 @@ function readIds(text) {
   return String(text).split(/[\s,;]+/).map(s => (s.match(/\d{6,}/) || [])[0]).filter(Boolean);
 }
 
-const api = { TAG, BOX_TAG, MOST_SONGS, SIZE, COLOR, across, parts, rbxmx, readIds, readFile };
+const api = { TAG, BOX_TAG, MOST_SONGS, MOST_SECONDS, SIZE, COLOR, across, parts, rbxmx, readIds, readFile };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RollModel = api;
 })(typeof self !== 'undefined' ? self : this);

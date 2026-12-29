@@ -71,4 +71,4 @@ Hole order, spacing (0.1227"), paper width (7"), punch (0.07") and speed (8.3 ft
 
 `node test/model.js path/to/luau roll.rbxmx ...` reads roll files back and runs RollReader on them.
 
-A roll can hold up to 20 songs: open one song, then add the paper roll files of the others under "More Songs on This Roll". Such a roll has `RollFormat` 2 and a `Songs` folder. With "Cardboard Box for the Roll" on, the roll comes in a black box like the original one, with the label on its end.
+A roll can hold 30 minutes of music (one song: 10 minutes at most) and up to 20 songs: open one song, then add the paper roll files of the others under "More Songs on This Roll". Such a roll has `RollFormat` 2 and a `Songs` folder. With "Cardboard Box for the Roll" on, the roll comes in a black box like the original one, with the label on its end.
