@@ -68,13 +68,16 @@
       <option value="1024x1024">1024 × 1024</option>
       <option value="1024x4096" selected>1024 × 4096</option>
       <option value="2048x4096">2048 × 4096</option>
+      <option value="4096x4096">4096 × 4096</option>
       <option value="1024x7999">1024 × 7999</option>
       <option value="own">Other…</option></select></label>
     <span id="own" hidden><label>Width <input id="pw" type="number" min="256" max="7999" value="1024"></label> <label>Height <input id="ph" type="number" min="256" max="7999" value="4096"></label></span>
     <label>Holes <select id="holes"><option value="clear">See-through</option><option value="dark">Dark</option></select></label>
     <label>Long notes <select id="style"><option value="chain">Slots with bridges</option><option value="slot">One long slot</option></select></label>
     <label>Paper <input id="color" type="color" value="#dcbc7c"></label>
-    <label>Paper speed <input id="speed" type="number" min="2" max="20" step="0.1" value="8.3"> ft/min</label>
+    <label>Paper speed <input id="speed" type="number" min="2" max="150" step="any" value="8.3"> ft/min</label>
+    <label>or <input id="pxs" type="number" min="20" max="8000" step="any"> pixels/second</label>
+    <button id="realspeed">Real 153 speed</button>
     <label>Blank start <input id="lead" type="number" min="0.3" max="30" step="0.1" value="0.5"> s</label>
     <label>Song starts at the <select id="start"><option value="bottom">Bottom</option><option value="top">Top</option></select></label>
     <label><input id="mirror" type="checkbox"> Mirror (seen from the front)</label>
@@ -82,8 +85,10 @@
     <label><input id="rewind" type="checkbox"> Rewind hole at the end</label>
   </div>
   <p id="paperinfo" class="hint"></p>
+  <p id="spininfo" class="hint"></p>
   <p id="sizewarn" class="warn" hidden></p>
-  <div class="row"><button class="main" id="savezip">Save all pictures</button><span id="zipmsg" class="hint" role="status"></span></div>
+  <div class="row"><button class="main" id="savezip">Save all pictures</button><button id="savetest">Save a sharpness test picture</button><span id="zipmsg" class="hint" role="status"></span></div>
+  <p class="hint">To see what Roblox really shows, upload the test picture first and look at it up close. If the top block has clean black and white stripes, it is at full size. If it is plain gray, Roblox shrank it: use 1024 × 1024 pictures, which stay just as sharp but need four times as many.</p>
   <div id="tiles"></div>
 </section>
 
@@ -93,6 +98,7 @@
   <textarea id="outstr" rows="5" readonly spellcheck="false" aria-label="Song string"></textarea>
   <div class="row"><button class="main" id="copy">Copy the string</button><span id="strinfo" class="hint"></span></div>
   <div class="row"><button class="main" id="saverbx">Save the Roblox file</button><span class="hint">A folder with the song, the decoder, the moving paper and a script that plays the organ. Put it in ServerScriptService.</span></div>
+  <p class="hint">To show the paper, upload the pictures and put their <b>image</b> ids, in order, in the Song script. The id of a decal is a different number and doesn’t work there.</p>
   <details><summary>Copy the scripts one at a time</summary>
     <div class="row"><button data-src="PLAYER">Copy OrganPlayer (decoder)</button><button data-src="ROLL">Copy RollDisplay (paper)</button><button data-src="SCRIPT">Copy PlaySong</button><button data-src="SONG">Copy Song</button></div>
   </details>

@@ -3,7 +3,9 @@
 'use strict';
 const { HOLES } = root.Organ;
 // Real Style 150 paper, in inches.
-const PAPER = { width: 7, pitch: 0.1227, hole: 0.07 };
+// Paper thickness is an estimate (no source gives it); it only affects how the spools turn.
+const PAPER = { width: 7, pitch: 0.1227, hole: 0.07, thick: 0.003, takeUp: 3.0, core: 2.25 };
+const REAL_SPEED = 8.3;     // feet per minute
 const MARGIN = (PAPER.width - 53 * PAPER.pitch) / 2;
 
 // o: {px, tile, speed (ft/min), end (seconds), color, holes:'clear'|'dark', style:'chain'|'slot', start:'bottom'|'top', mirror, lines}
@@ -11,6 +13,27 @@ function layout(o) {
   const ppi = o.px / PAPER.width, pps = o.speed * 12 / 60 * ppi;
   const total = Math.max(1, Math.ceil(o.end * pps));
   return { ppi, pps, total, tiles: Math.ceil(total / o.tile), tileStuds: o.tile / ppi / 12, widthStuds: PAPER.width / 12, studsPerSecond: o.speed / 60 };
+}
+
+// How fast the two spools turn, in turns per minute, when the roll holds just this song.
+// The paper keeps one speed, so the filling take-up spool slows down and the emptying supply roll speeds up.
+function spools(o) {
+  const v = o.speed * 12, len = o.end / 60 * v, add = PAPER.thick * len / Math.PI, r = (d, x) => Math.sqrt(d * d / 4 + x);
+  const rpm = q => v / (2 * Math.PI * q);
+  return { takeUp: [rpm(r(PAPER.takeUp, 0)), rpm(r(PAPER.takeUp, add))], supply: [rpm(r(PAPER.core, add)), rpm(r(PAPER.core, 0))] };
+}
+
+// A picture for checking what size Roblox really shows: each block has stripes of one width.
+function drawTest(canvas, w, h) {
+  canvas.width = w; canvas.height = h;
+  const c = canvas.getContext('2d'), n = 4, bh = Math.floor(h / n);
+  c.fillStyle = '#fff'; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < n; i++) {
+    const s = 1 << i, y = i * bh, top = Math.round(Math.min(bh * 0.3, w * 0.2));
+    c.fillStyle = '#000'; c.font = `bold ${Math.round(top * 0.55)}px sans-serif`; c.textBaseline = 'middle';
+    c.fillText(i === 0 ? 'full size' : 'shrunk ' + s + '×', w * 0.04, y + top / 2);
+    for (let x = 0; x < w; x += s * 2) c.fillRect(x, y + top, s, bh - top);
+  }
 }
 
 // Draw picture i. scale < 1 makes a small preview of the same picture.
@@ -69,5 +92,5 @@ function save(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
-root.Render = { PAPER, layout, drawTile, zip, save };
+root.Render = { PAPER, REAL_SPEED, spools, drawTest, layout, drawTile, zip, save };
 })(self);

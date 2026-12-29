@@ -69,7 +69,7 @@ function changed() {
 const opt = () => {
   const own = $('size').value === 'own', [w, h] = own ? [Math.round(num('pw', 256, 7999, 1024)), Math.round(num('ph', 256, 7999, 4096))] : $('size').value.split('x').map(Number);
   const holes = getHoles();
-  return { px: w, tile: h, speed: num('speed', 2, 20, 8.3), end: Math.max(...holes.map(x => x.t1)) + 0.5, color: $('color').value, holes: $('holes').value, style: $('style').value, start: $('start').value, mirror: $('mirror').checked, lines: $('lines').checked };
+  return { px: w, tile: h, speed: num('speed', 2, 150, R.REAL_SPEED), end: Math.max(...holes.map(x => x.t1)) + 0.5, color: $('color').value, holes: $('holes').value, style: $('style').value, start: $('start').value, mirror: $('mirror').checked, lines: $('lines').checked };
 };
 const lead = () => num('lead', 0.3, 30, 0.5);
 const getHoles = () => holesCache || (holesCache = O.rollHoles(song, { lead: lead(), rewind: $('rewind').checked }));
@@ -82,6 +82,9 @@ function outputs() {
   const o = opt(), L = R.layout(o);
   $('own').hidden = $('size').value !== 'own';
   $('paperinfo').textContent = `${L.tiles} picture${L.tiles === 1 ? '' : 's'}, ${(L.total / L.ppi / 12).toFixed(1)} feet of paper. Each picture covers ${(o.tile / L.pps).toFixed(1)} seconds.`;
+  if (document.activeElement !== $('pxs')) $('pxs').value = +L.pps.toFixed(1);
+  const sp = R.spools(o), r1 = x => x.toFixed(1);
+  $('spininfo').textContent = `Take-up spool: ${r1(sp.takeUp[0])} turns a minute at the start, ${r1(sp.takeUp[1])} at the end. Supply roll: ${r1(sp.supply[0])} at the start, ${r1(sp.supply[1])} at the end.`;
   const big = Math.max(o.px, o.tile), w = $('sizewarn');
   w.hidden = big <= 4096;
   w.textContent = `Roblox takes pictures under 8000 pixels, but shows them at 4096 at most, so these will be shrunk to about ${Math.round(o.px * 4096 / big)} × ${Math.round(o.tile * 4096 / big)}.`;
@@ -223,6 +226,9 @@ $('readstr').onclick = () => {
 $('shift').onchange = $('missing').onchange = () => midi && rebuild();
 $('best').onclick = () => { if (!midi) return; $('shift').value = O.bestShift(midi, roles); rebuild(); };
 for (const id of ['size', 'pw', 'ph', 'holes', 'style', 'color', 'speed', 'lead', 'start', 'mirror', 'lines', 'rewind']) $(id).addEventListener('change', () => { holesCache = null; outputs(); });
+$('pxs').addEventListener('change', () => { const o = opt(); $('speed').value = +(num('pxs', 20, 8000, 243) / (o.px / R.PAPER.width) * 5).toFixed(4); $('pxs').blur(); outputs(); });
+$('realspeed').onclick = () => { $('speed').value = R.REAL_SPEED; outputs(); };
+$('savetest').onclick = () => { const o = opt(), c = document.createElement('canvas'); R.drawTest(c, o.px, o.tile); c.toBlob(b => R.save(b, `sharpness_test_${o.px}x${o.tile}.png`), 'image/png'); };
 $('savemid').onclick = () => { song.title = $('title').value; R.save(new Blob([O.writeMidi(song)], { type: 'audio/midi' }), name().replace(/_?(Wurlitzer_?)?153$/i, '') + '_Wurlitzer153.mid'); };
 $('savezip').onclick = async e => {
   const o = opt(), n = R.layout(o).tiles, files = []; e.target.disabled = true;
