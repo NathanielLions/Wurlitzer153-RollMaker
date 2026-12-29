@@ -61,7 +61,7 @@ function quietJoins(holes, o) {
 }
 
 // ---------- The printed label at the start of the paper ----------
-const LABEL_FONT = 'Georgia, "Times New Roman", serif', LABEL_START = 70, LABEL_END = 150, LABEL_LINE = 1.28;
+const LABEL_FONT = 'Georgia, "Times New Roman", serif', LABEL_START = 70, LABEL_END = 150, LABEL_LINE = 1.28, INK = '#3b2716';
 // lines: the first one is the song name. Returns the rows with their sizes, and the paper the label needs.
 function labelRows(lines, px) {
   const c = document.createElement('canvas').getContext('2d'), wide = px * 0.86, rows = [];
@@ -80,11 +80,21 @@ function labelRows(lines, px) {
   });
   return { rows, height: rows.reduce((h, r) => h + r.size * LABEL_LINE + r.gap, 0) };
 }
+// Stamps go in the blank paper between the label and the first hole, so they never move the song:
+// adding one changes the first picture only.
+const STAMP = 130, STAMP_GAP = 26, STAMP_SHIFT = 40, STAMP_SPACE = 60;
 const labelPixels = (lines, px) => lines.length ? Math.ceil(LABEL_START + labelRows(lines, px).height + LABEL_END) : 0;
 function drawLabel(c, o) {
   const { rows, height } = labelRows(o.label, o.px);
-  let y = o.start === 'bottom' ? o.tile - LABEL_START - height : LABEL_START;
-  c.fillStyle = '#3b2716'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  const stamps = o.stamps || [], edge = LABEL_START - (stamps.length ? STAMP_SHIFT : 0);
+  let y = o.start === 'bottom' ? o.tile - edge - height : edge;
+  c.fillStyle = INK;
+  let x = (o.px - stamps.reduce((w, id) => w + root.Logos.wide(id, STAMP), STAMP_SPACE * (stamps.length - 1))) / 2;
+  for (const id of stamps) {
+    root.Logos.draw(c, id, x, o.start === 'bottom' ? y - STAMP_GAP - STAMP : y + height + STAMP_GAP, STAMP);
+    x += root.Logos.wide(id, STAMP) + STAMP_SPACE;
+  }
+  c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const r of rows) {
     if (r.gap) { c.fillRect(o.px * 0.35, y + r.gap * 0.45, o.px * 0.3, 3); y += r.gap; }
     c.font = `${r.bold ? 'bold ' : ''}${r.size}px ${LABEL_FONT}`;
@@ -106,7 +116,7 @@ function drawTile(canvas, holes, o, i, scale) {
     for (let h = 1; h <= 54; h++) c.fillRect((MARGIN + (h - 1) * PAPER.pitch) * L.ppi - 0.5, 0, 1, o.tile);
   }
   const w = PAPER.hole * L.ppi, r = w * 0.3, y0 = i * o.tile, y1 = y0 + o.tile;
-  if (i === 0 && o.label && o.label.length) drawLabel(c, o);
+  if (i === 0 && ((o.label && o.label.length) || (o.stamps && o.stamps.length))) drawLabel(c, o);
   if (o.holes === 'clear') c.globalCompositeOperation = 'destination-out';
   c.fillStyle = o.holes === 'clear' ? '#000' : '#17110b';
   c.beginPath();

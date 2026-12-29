@@ -10,10 +10,10 @@ const SIZE = { width: 7, inside: 2, tube: 2.25, thick: 0.0025 };
 const across = inches => Math.sqrt(SIZE.tube * SIZE.tube + 4 * inches * SIZE.thick / Math.PI);
 
 // The colors on that original roll, darkened because pale surfaces glare in the game.
-const COLOR = { end: [112, 116, 114], tube: [146, 146, 138], inside: [104, 104, 98], back: [124, 28, 40], leader: [168, 126, 96], label: [186, 174, 148], ink: [44, 36, 28] };
+const COLOR = { end: [112, 116, 114], tube: [146, 146, 138], inside: [104, 104, 98], back: [124, 28, 40], leader: [168, 126, 96], label: { tan: [186, 174, 148], green: [168, 178, 146], white: [186, 183, 174] }, ink: [44, 36, 28] };
 // The leader's outline: inches from the roll, half the width. From the video; the very end is hidden by a hand, so a guess.
 const LEADER = [[0, 3.5], [2.6, 3.5], [3.4, 3.2], [4.2, 2.6], [5, 1.95], [5.8, 1.6], [7, 1.4], [8.6, 1.2], [9, 0.9]];
-const LABEL = { from: 0.45, width: 4.2 };
+const LABEL = { from: 0.45, width: 4.2, stamp: 150 };
 
 // ---------- Values as Roblox writes them ----------
 const bytes = s => new TextEncoder().encode(s);
@@ -44,7 +44,7 @@ const P = {
 const STRAIGHT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 // roll: { title, composer, arranger, label: [lines], labelRows: {rows, height, px}, length, leader (seconds), studsPerSecond,
-//         tileStuds, notes (the song string), pictures: [ids], color: [r, g, b] }
+//         tileStuds, notes (the song string), pictures: [ids], paper: 'tan' | 'green' | 'white', stamps: [logos.js], color: [r, g, b] }
 // The parts, for the file and for drawing a preview.
 function parts(roll) {
   const inches = roll.length * roll.studsPerSecond * 12, D = across(inches) * FOOT, W = SIZE.width * FOOT, R = D / 2;
@@ -69,9 +69,11 @@ function parts(roll) {
     list.push({ name, shape: 'block', size: [w1 * 2, 0.002, long], at: [0, height, z], turn: STRAIGHT, color });
     if (w0 - w1 > 1e-6) for (const s of [1, -1]) list.push({ name, shape: 'wedge', size: [0.002, long, w0 - w1], at: [s * (w0 + w1) / 2, height, z], turn: [0, 0, -s, -s, 0, 0, 0, 1, 0], color });
   }
-  const scale = LABEL.width * FOOT / roll.labelRows.px, tall = roll.labelRows.height + 70, high = tall * scale;
-  list.push({ name: 'Label', shape: 'block', size: [LABEL.width * FOOT, high, 0.002], at: [0, 0.005, LABEL.from * FOOT + R * 0.35 + high / 2], turn: [-1, 0, 0, 0, 0, -1, 0, -1, 0], color: COLOR.label, label: true });
-  return { list, diameter: D, inches, tall };
+  // Without an uploaded picture a logo can't be shown here, so then the label has no room for one.
+  const shown = roll.stamps.filter(s => s.image), text = 25 + (shown.length ? LABEL.stamp + 25 : 0);
+  const scale = LABEL.width * FOOT / roll.labelRows.px, tall = text + roll.labelRows.height + 45, high = tall * scale;
+  list.push({ name: 'Label', shape: 'block', size: [LABEL.width * FOOT, high, 0.002], at: [0, 0.005, LABEL.from * FOOT + R * 0.35 + high / 2], turn: [-1, 0, 0, 0, 0, -1, 0, -1, 0], color: COLOR.label[roll.paper], label: true });
+  return { list, diameter: D, inches, tall, text, shown };
 }
 
 function rbxmx(roll) {
@@ -80,15 +82,22 @@ function rbxmx(roll) {
   const shape = parts(roll);
   const items = shape.list.map(p => {
     let kids = [];
-    if (p.label && roll.labelRows.rows.length) {
+    if (p.label && (roll.labelRows.rows.length || shape.shown.length)) {
       // The same lines as on the pictures, from the top down, near the loose end.
-      const tall = shape.tall; let y = 25;
+      const tall = shape.tall; let y = shape.text;
       const lines = roll.labelRows.rows.map((r, i) => {
         y += r.gap; const h = r.size * 1.28;
         const l = item('TextLabel', P.string('Name', 'Line' + (i + 1)) + P.string('Text', r.text) + P.udim2('Size', [0.9, h / tall]) + P.udim2('Position', [0.05, y / tall]) + P.float('BackgroundTransparency', 1) + P.token('BorderMode', 0)
           + `<Font name="FontFace"><Family><url>rbxasset://fonts/families/Merriweather.json</url></Family><Weight>${r.bold ? 700 : 400}</Weight><Style>Normal</Style></Font>` + P.color('TextColor3', COLOR.ink) + P.bool('TextScaled', true));
         y += h; return l;
       });
+      const wide = s => s.width / s.height * LABEL.stamp, px = roll.labelRows.px;
+      let x = (px - shape.shown.reduce((w, s) => w + wide(s), 50 * (shape.shown.length - 1))) / 2;
+      for (const s of shape.shown) {
+        lines.push(item('ImageLabel', P.string('Name', s.name) + `<Content name="Image"><url>rbxassetid://${s.image}</url></Content>` + P.color('ImageColor3', [255, 255, 255]) + P.float('BackgroundTransparency', 1) + P.token('BorderMode', 0)
+          + P.udim2('Size', [wide(s) / px, LABEL.stamp / tall]) + P.udim2('Position', [x / px, 25 / tall])));
+        x += wide(s) + 50;
+      }
       kids = [item('SurfaceGui', P.string('Name', 'Label') + P.token('Face', 5) + P.token('SizingMode', 0) + `<Vector2 name="CanvasSize"><X>${roll.labelRows.px}</X><Y>${Math.round(tall)}</Y></Vector2>` + P.float('LightInfluence', 1) + P.float('MaxDistance', 40), lines)];
     }
     return item(p.shape === 'wedge' ? 'WedgePart' : 'Part', P.string('Name', p.name) + P.bool('Anchored', true) + P.bool('CanCollide', !!p.hidden) + P.bool('CanQuery', !!p.hidden) + P.bool('CanTouch', !!p.hidden) + P.float('Transparency', p.hidden ? 1 : 0) + P.cframe('CFrame', p.at, p.turn) + P.color8('Color3uint8', p.color) + P.token('Material', 272)
@@ -98,7 +107,7 @@ function rbxmx(roll) {
   const info = {
     RollFormat: FORMAT, Title: roll.title, Composer: roll.composer || '', ArrangedBy: roll.arranger || '', Label: roll.label.join('\n'),
     Length: +roll.length.toFixed(3), Leader: +roll.leader.toFixed(3), PaperSpeed: +roll.studsPerSecond.toFixed(6), PaperFeet: +(shape.inches / 12).toFixed(2), PictureStuds: +roll.tileStuds.toFixed(6),
-    DecalIds: roll.pictures.join(', ')
+    PaperColor: roll.paper, Stamps: roll.stamps.map(s => s.name).join(', '), DecalIds: roll.pictures.join(', ')
   };
   const model = item('Model', P.string('Name', 'Paper Roll - ' + roll.title) + P.ref('PrimaryPart', items[0].id) + P.binary('Tags', base64(bytes(TAG))) + P.binary('AttributesSerialize', attributes(info)), [...items, notes]);
   return '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="4">' + model.xml + '</roblox>';

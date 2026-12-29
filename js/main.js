@@ -3151,7 +3151,8 @@ window.exportMidi = function() {
 const ROLL_WIDTH  = 1024;   // pixels
 const ROLL_HEIGHT = 4096;
 const ROLL_LEAD   = 0.5;    // blank paper before the song when there is no label, in seconds
-const ROLL_COLOR  = '#dcbc7c';
+const PAPER_COLORS = { tan: '#dcbc7c', green: '#b9c79c', white: '#e8e6e0' };
+const STAMPS = ['padderalt', 'showtime'];   // logos.js
 
 window.setMissingNotes = function(mode) { missingNotes = mode; };
 
@@ -3257,18 +3258,26 @@ function fillLabel(title) {
     });
     for (const field in LABEL_FIELDS) document.getElementById('label-' + field).value = label[field] || "";
 
+    const saved = name => (currentMidi.header.meta.map(m => String(m.text).match(/^\/(\w+): (.*)$/)).find(m => m && m[1] === name) || [])[2] || "";
+    document.getElementById('roll-color').value = PAPER_COLORS[saved("paper_color")] ? saved("paper_color") : "tan";
+    STAMPS.forEach(id => { document.getElementById('stamp-' + id).checked = saved("stamps").split(" ").includes(id); });
+
     // Picture IDs belong to one song.
     document.getElementById('roll-ids').value = "";
 }
 
 function saveLabel() {
-    const names = Object.values(LABEL_FIELDS);
+    const names = [...Object.values(LABEL_FIELDS), "paper_color", "stamps"];
     currentMidi.header.meta = currentMidi.header.meta.filter(m => !names.some(n => String(m.text).startsWith(`/${n}:`)));
     for (const field in LABEL_FIELDS) {
         const text = document.getElementById('label-' + field).value.trim();
         if (text) currentMidi.header.meta.unshift({ ticks: 0, type: "text", text: toMidiText(`/${LABEL_FIELDS[field]}: ${text}`) });
     }
+    currentMidi.header.meta.unshift({ ticks: 0, type: "text", text: "/paper_color: " + document.getElementById('roll-color').value });
+    if (getStamps().length) currentMidi.header.meta.unshift({ ticks: 0, type: "text", text: "/stamps: " + getStamps().join(" ") });
 }
+
+const getStamps = () => STAMPS.filter(id => document.getElementById('stamp-' + id).checked);
 
 // Only the lines that are filled in. The first one is printed large.
 function getLabelLines(seconds) {
@@ -3309,13 +3318,14 @@ window.buildRollPage = function() {
     const options = {
         px: ROLL_WIDTH, tile: ROLL_HEIGHT,
         speed: pixels / (ROLL_WIDTH / Render.PAPER.width) * 5,   // feet per minute
-        color: ROLL_COLOR, style: 'chain',
+        color: PAPER_COLORS[document.getElementById('roll-color').value], style: 'chain',
+        stamps: getStamps(),
         label: getLabelLines(song.len),
         holes: document.getElementById('roll-holes').value,
         start: document.getElementById('roll-start').value
     };
     // The song waits until the label has passed.
-    const labelTime = Render.labelPixels(options.label, ROLL_WIDTH) / pixels;
+    const labelTime = Render.labelPixels(options.label.length || !options.stamps.length ? options.label : [' '], ROLL_WIDTH) / pixels;
     let lead = Math.max(ROLL_LEAD, Math.ceil(labelTime * 1000) / 1000 + Organ.CANCEL_DELAY);
     lead += Render.quietJoins(Organ.rollHoles(song, { lead }), options);
     const holes = Organ.rollHoles(song, { lead });
@@ -3353,7 +3363,7 @@ function rollPictureName(i) {
 function rollPicture(i) {
     const canvas = document.createElement('canvas');
     Render.drawTile(canvas, roll.holes, roll.options, i);
-    return Render.png(canvas, ROLL_COLOR);
+    return Render.png(canvas, roll.options.color);
 }
 
 window.downloadRoll = async function() {
@@ -3435,7 +3445,9 @@ window.downloadPaperRoll = function() {
         length: roll.options.end, leader: roll.lead,
         studsPerSecond: roll.size.studsPerSecond, tileStuds: roll.size.tileStuds,
         notes: roll.string, pictures: ids,
-        color: [205, 200, 190].map((tint, i) => Math.round(parseInt(ROLL_COLOR.slice(1 + 2 * i, 3 + 2 * i), 16) * tint / 255))   // dimmed like the paper in the organ
+        paper: document.getElementById('roll-color').value,
+        stamps: roll.options.stamps.map(id => Logos.LOGOS[id]),
+        color: [205, 200, 190].map((tint, i) => Math.round(parseInt(roll.options.color.slice(1 + 2 * i, 3 + 2 * i), 16) * tint / 255))   // dimmed like the paper in the organ
     });
     Render.save(new Blob([model], { type: 'application/xml' }), fileSafe(title) + "_paper_roll.rbxmx");
 };

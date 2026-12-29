@@ -3,6 +3,7 @@
 -- nothing in it is run, and a script somebody hides in it is ignored here.
 --
 -- Attributes: RollFormat (1), Title, Composer, ArrangedBy, Label (lines), Length and Leader (seconds),
+-- PaperColor (tan, green or white), Stamps (the logos printed on picture 1),
 -- PaperSpeed (studs a second), PictureStuds (paper on one picture), DecalIds ("1, 2, 3", in order).
 -- Inside: a StringValue "Notes" with the song string.
 local RollReader = {}
@@ -57,6 +58,7 @@ function RollReader.Read(model)
 		Length = length,
 		Leader = number(model, "Leader", 0, length) or 0,
 		Label = label,
+		PaperColor = if text(model, "PaperColor", 10) == "green" then "green" elseif text(model, "PaperColor", 10) == "white" then "white" else "tan",
 		Data = notes.Value,
 		Roll = {
 			Images = ids(text(model, "DecalIds", 2000), RollReader.MostPictures), -- decal or image ids

@@ -8,6 +8,7 @@
     <script src="https://unpkg.com/@tonejs/midi"></script>
 
     <script src="js/core.js"></script>
+    <script src="js/logos.js"></script>
     <script src="js/render.js"></script>
     <script src="js/luau.js"></script>
     <script src="js/model.js"></script>
@@ -168,6 +169,14 @@
                 <input type="number" id="roll-speed" class="mapping-input" style="width: 188px; font-size: 1em;" min="20" max="4000" value="243" onchange="buildRollPage()">
             </div>
             <div class="settings-row">
+                <span>Paper Color</span>
+                <select id="roll-color" class="mapping-input" style="width: 200px; cursor: pointer; font-size: 1em;" onchange="buildRollPage()">
+                    <option value="tan" selected>Tan</option>
+                    <option value="green">Green</option>
+                    <option value="white">White</option>
+                </select>
+            </div>
+            <div class="settings-row">
                 <span>Holes</span>
                 <select id="roll-holes" class="mapping-input" style="width: 200px; cursor: pointer; font-size: 1em;" onchange="buildRollPage()">
                     <option value="clear" selected>See-Through</option>
@@ -186,7 +195,7 @@
 
         <div class="panel">
             <h3>Label at the Start of the Paper</h3>
-            <p style="color: #7f8c8d;">Printed before the first hole. Empty lines are left out. "Download Ready MIDI" saves these too.</p>
+            <p style="color: #7f8c8d;">Printed before the first hole. Empty lines are left out. "Download Ready MIDI" saves these too, with the paper color. A stamp only changes picture 1.</p>
             <div class="settings-row">
                 <span>Print the Label</span>
                 <label class="switch">
@@ -225,6 +234,20 @@
                     <span class="slider-switch swell-bg"></span>
                 </label>
             </div>
+            <div class="settings-row">
+                <span>Padderalt Stamp (Optional)</span>
+                <label class="switch">
+                    <input type="checkbox" id="stamp-padderalt" onchange="buildRollPage()">
+                    <span class="slider-switch swell-bg"></span>
+                </label>
+            </div>
+            <div class="settings-row">
+                <span>ShowtimeAlternate Stamp (Optional)</span>
+                <label class="switch">
+                    <input type="checkbox" id="stamp-showtime" onchange="buildRollPage()">
+                    <span class="slider-switch swell-bg"></span>
+                </label>
+            </div>
         </div>
 
         <div class="panel">
@@ -246,7 +269,7 @@
             <ol style="color: #7f8c8d; padding-left: 20px;">
                 <li>Download the roll pictures above and upload them to Roblox as decals.</li>
                 <li>Paste their IDs below, picture 1 first. Decal IDs and image IDs both work, and so do links.</li>
-                <li>Download the paper roll. Keep the label and paper speed the same as on the pictures.</li>
+                <li>Download the paper roll. Keep the label, stamps, paper color and speed the same as on the pictures.</li>
             </ol>
             <p style="color: #7f8c8d;">You can leave the IDs empty and fill in DecalIds later in Studio, under the roll's Attributes. Without them the song plays, but the paper stays still.</p>
             <textarea id="roll-ids" class="mapping-input" rows="4" spellcheck="false" aria-label="Decal IDs" placeholder="Decal IDs, one per line or with commas" oninput="checkRollIds()" style="width: 100%; box-sizing: border-box; text-align: left; font-family: monospace;"></textarea>
