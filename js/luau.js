@@ -407,7 +407,11 @@ local function image(id)
 	return id
 end
 local function ids(text)
-	return (string.gsub(text, "%d%d%d%d%d%d+", function(id) return string.format("%d", image(tonumber(id))) end))
+	local new = {}
+	for id in string.gmatch(text, "%d%d%d%d%d%d+") do
+		if not new[id] then new[id] = string.format("%d", image(tonumber(id))) end
+	end
+	return (string.gsub(text, "%d%d%d%d%d%d+", new))
 end
 local places = { workspace, game:GetService("ServerStorage"), game:GetService("ReplicatedStorage") }
 for _, place in places do

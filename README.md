@@ -62,6 +62,7 @@ Hole order, spacing (0.1227"), paper width (7"), punch (0.07") and speed (8.3 ft
 
 - `node test/round.js song.mid` checks that a saved MIDI and a string open again as the same roll.
 - `node test/luau.js path/to/luau song.mid` runs the Roblox decoder in real Luau and compares every pipe note.
+- `node test/fix.js path/to/luau` runs the picture script on a pretend game that makes scripts wait, as Studio does.
 - `node test/roll.js path/to/luau` checks the moving paper and the spools.
 - `node test/ui.js libs MIDIMapper166 outfolder song.mid` drives this page and the original in a browser (needs Playwright).
 
