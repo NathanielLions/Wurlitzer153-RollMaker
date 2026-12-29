@@ -1,4 +1,4 @@
-// node test/ui.js libs original outfolder song.mid : drives this page and MIDIMapper166 side by side in a browser.
+// node test/ui.js libs original outfolder song.mid '{"composer":"..."}' : drives this page and MIDIMapper166 side by side in a browser.
 // libs = a folder with spessa.js (spessasynth_lib bundled as a module) and node_modules (@tonejs/midi, spessasynth_lib).
 const { chromium } = require('playwright'), http = require('http'), fs = require('fs'), path = require('path');
 const [lib, original, out, song] = process.argv.slice(2);
@@ -26,11 +26,24 @@ const serve = dir => new Promise(ok => { const s = http.createServer((q, r) => {
   const save = async (sel, f) => { const [d] = await Promise.all([n.waitForEvent('download', { timeout: 60000 }), n.click(sel)]); await d.saveAs(out + '/' + f); return d.suggestedFilename(); };
   await n.click('#tab-roll'); await n.waitForTimeout(500); await n.shot('5-roll');
   console.log(await n.innerText('#roll-info')); console.log(await n.innerText('#string-info'));
-  const str = await n.inputValue('#string-out');
+  const label = JSON.parse(process.argv[6] || '{}'); for (const k in label) { await n.fill('#label-' + k, label[k]); await n.locator('#label-' + k).blur(); }
+  console.log('label', await n.evaluate(() => ['title', 'composer', 'arranger', 'number', 'year', 'extra'].map(k => document.getElementById('label-' + k).value)));
+  await n.waitForTimeout(300); await n.shot('5-roll'); const str = await n.inputValue('#string-out');
   const m = C.parseMidi(fs.readFileSync(song)), want = C.encodeString(C.rollHoles(C.buildSong(m, C.guessRoles(m), {}), {}));
-  const same = (x, y, w) => { const f = s => C.decodeString(s).sort((a, b) => a.hole - b.hole || a.t0 - b.t0), A = f(x), B = f(y); let bad = 0, max = 0; A.forEach((h, i) => { const g = B[i]; if (!g || g.hole !== h.hole) bad++; else max = Math.max(max, Math.abs(g.t0 - h.t0), Math.abs(g.t1 - h.t1)); }); console.log(w, A.length, B.length, 'wrong hole', bad, 'largest time difference', max.toFixed(3)); };
+  const same = (x, y, w) => { const f = s => { const h = C.decodeString(s), l = C.leadOf(h); return h.map(q => ({ hole: q.hole, t0: q.t0 - l, t1: q.t1 - l })).sort((a, b) => a.hole - b.hole || a.t0 - b.t0); }, A = f(x), B = f(y); let bad = 0, max = 0; A.forEach((h, i) => { const g = B[i]; if (!g || g.hole !== h.hole) bad++; else max = Math.max(max, Math.abs(g.t0 - h.t0), Math.abs(g.t1 - h.t1)); }); console.log(w, A.length, B.length, 'wrong hole', bad, 'largest time difference', max.toFixed(3)); };
   same(want, str, 'page string vs MIDI:');
   console.log(await save('#roll-btn', 'roll.zip'), await save('text=Download String', 's.txt'), await save('text=Download Roblox Song', 's.rbxmx'), await save('text=Download Roblox Decoder', 'd.rbxmx'));
+  // every join between two pictures must be plain paper, and every hole must still be there within 11 pixels
+  console.log('joins', JSON.stringify(await n.evaluate(() => {
+    const T = 4096, r = { pictures: 0, dirtyRows: 0, holesAtJoins: 0, holes: 0, missing: 0, furthest: 0 };
+    for (const speed of [243, 97, 1024]) for (const start of ['bottom', 'top']) {
+      const holes = Organ.decodeString(document.getElementById('string-out').value), o = { px: 1024, tile: T, speed: speed / (1024 / 7) * 5, end: Math.max(...holes.map(h => h.t1)) + .5, color: '#dcbc7c', style: 'chain', holes: 'clear', start };
+      const L = Render.layout(o), cut = o.cuts = Render.cuts(holes, o), by = {}; for (const c of cut) (by[Math.round(c.x)] = by[Math.round(c.x)] || []).push(c);
+      for (const h of holes) { r.holes++; if (speed === 243 && start === 'bottom' && Math.floor(h.t0 * L.pps / T) !== Math.floor(h.t1 * L.pps / T)) r.holesAtJoins++; const x = Math.round(((7 - 53 * .1227) / 2 + (h.hole - 1) * .1227) * 1024 / 7), d = Math.min(...(by[x] || []).filter(c => c.b > h.t0 * L.pps - 12 && c.a < h.t1 * L.pps + 11).map(c => Math.abs(c.a - h.t0 * L.pps))); if (d > 11.2) r.missing++; else r.furthest = Math.max(r.furthest, d); }
+      if (speed > 1000) { for (const c of cut) if (Math.abs(Math.round(c.a / T) * T - c.a) < 2.4 || Math.floor(c.a / T) !== Math.floor(c.b / T)) r.dirtyRows++; continue; }
+      for (let i = 0; i < L.tiles; i++) { const v = document.createElement('canvas'); Render.drawTile(v, holes, o, i); r.pictures++; for (const y of [0, 1, T - 2, T - 1]) { const d = v.getContext('2d').getImageData(0, y, 1024, 1).data; for (let k = 0; k < d.length; k += 4) if (d[k + 3] !== 255 || d[k] !== 220 || d[k + 1] !== 188 || d[k + 2] !== 124) { r.dirtyRows++; break; } } v.width = 0; }
+    }
+    return r; })));
   // play, and check that sound comes out
   await n.click('#tab-editor'); await n.click('#play-btn'); await n.waitForTimeout(4000); await n.shot('2b-playing');
   console.log('loudest sample', await n.evaluate(() => window.__peak ? window.__peak() : 'not measured')); console.log('slider after 4 s', await n.inputValue('#tick-slider')); await n.click('text=■ Stop');
@@ -47,6 +60,7 @@ const serve = dir => new Promise(ok => { const s = http.createServer((q, r) => {
   await n.click('#tab-import'); await n.setInputFiles('#midi-upload', []); await n.reload(); await n.setInputFiles('#midi-upload', out + '/again.mid'); await n.waitForTimeout(500);
   await n.click('text=Modify Existing'); console.log('remap shown', await n.locator('#remap-modal').count()); await n.click('text=Confirm Routing'); await n.click('#tab-roll'); await n.waitForTimeout(300);
   same(s1, await n.inputValue('#string-out'), 'saved MIDI opened again:');
+  console.log('label again', await n.evaluate(() => ['title', 'composer', 'arranger', 'number', 'year', 'extra'].map(k => document.getElementById('label-' + k).value)));
   await n.fill('#string-in', s1); await n.click('text=Decode & Open'); await n.waitForTimeout(500); await n.click('#tab-roll'); await n.waitForTimeout(300);
   same(s1, await n.inputValue('#string-out'), 'string opened again:');
   await n.fill('#string-in', 'hello'); await n.click('text=Decode & Open');

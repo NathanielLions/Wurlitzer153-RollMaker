@@ -2124,6 +2124,7 @@ window.applyRoutingAndStart = function() {
     });
 
     currentMidi.tracks = currentMidi.tracks.filter(t => !tracksToRemove.includes(t));
+    fillLabel(songTitle());
     mergeDivisions();
     writeStopsFromRanks();
     
@@ -3130,6 +3131,7 @@ if (trk) {
 
 window.exportMidi = function() { 
     if (!currentMidi) return; 
+    saveLabel();
     
     // Safety sync: Ensure Tone.js binds the notes to the newly updated track channels before compiling
     currentMidi.tracks.forEach(t => {
@@ -3149,7 +3151,8 @@ window.exportMidi = function() {
 // ==========================================
 const ROLL_WIDTH  = 1024;   // pixels
 const ROLL_HEIGHT = 4096;
-const ROLL_LEAD   = 0.5;    // blank paper before the first note, in seconds
+const ROLL_LEAD   = 0.5;    // blank paper before the song when there is no label, in seconds
+const ROLL_COLOR  = '#dcbc7c';
 
 window.setMissingNotes = function(mode) { missingNotes = mode; };
 
@@ -3219,7 +3222,66 @@ function getRollSong() {
     const song = Organ.buildSong({ title: fileName, map: null, metas: [], parts }, roles, {});
     const { spans, split } = getStopSpans(song.len);
     song.stops = spans;
-    return { song, holes: Organ.rollHoles(song, { lead: ROLL_LEAD }), lost, split };
+    return { song, lost, split };
+}
+
+// ------------------------------------------
+// The label printed at the start of the paper
+// ------------------------------------------
+// Saved in the MIDI as text like "/composer: Paul Lincke", the way piano roll scans do it.
+const LABEL_FIELDS = { title: "title", composer: "composer", arranger: "arranger", number: "roll_number", year: "year", extra: "note" };
+
+// Text in a MIDI is bytes, so it is written as UTF-8. Older files may not be, and are read as they are.
+const toMidiText = text => String.fromCharCode(...new TextEncoder().encode(text));
+function fromMidiText(text) {
+    try { return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(text, c => c.charCodeAt(0))); }
+    catch (err) { return text; }
+}
+
+function songTitle() {   // "Glowworm_Wurlitzer153" -> "Glowworm"
+    return fileName.replace(/(_?W(urlitzer_?)?153)+$/i, "").replace(/_/g, " ").trim() || fileName;
+}
+
+function fillLabel(title) {
+    const label = { title };
+    const name = (currentMidi.header.name || "").replace(/\s*-\s*Wurlitzer 153.*$/i, "").trim();
+    const parts = name.match(/^(.+?)\s*\(([^(),]+),\s*(\d{4})\)$/);   // "The Glow-Worm (Paul Lincke, 1902)"
+
+    if (parts) Object.assign(label, { title: parts[1], composer: parts[2], year: parts[3] });
+    else if (name && !/^(untitled|control track|track \d+)$/i.test(name) && !importRoles.some((r, i) => importParts.parts[i].name === name)) label.title = name;
+
+    currentMidi.header.meta.forEach(m => {
+        const found = String(m.text).match(/^\/([\w ]+):\s*(.*?)\s*$/s);
+        if (!found) return;
+        for (const field in LABEL_FIELDS) if (found[1] === LABEL_FIELDS[field]) label[field] = fromMidiText(found[2]);
+        if (found[1] === "copyright" && !label.year && /^\d{4}$/.test(found[2])) label.year = found[2];
+    });
+    for (const field in LABEL_FIELDS) document.getElementById('label-' + field).value = label[field] || "";
+}
+
+function saveLabel() {
+    const names = Object.values(LABEL_FIELDS);
+    currentMidi.header.meta = currentMidi.header.meta.filter(m => !names.some(n => String(m.text).startsWith(`/${n}:`)));
+    for (const field in LABEL_FIELDS) {
+        const text = document.getElementById('label-' + field).value.trim();
+        if (text) currentMidi.header.meta.unshift({ ticks: 0, type: "text", text: toMidiText(`/${LABEL_FIELDS[field]}: ${text}`) });
+    }
+}
+
+// Only the lines that are filled in. The first one is printed large.
+function getLabelLines(seconds) {
+    const get = field => document.getElementById('label-' + field).value.trim();
+    const time = Math.round(seconds);
+    const lines = [
+        get('title'),
+        get('composer') && "Music by " + get('composer'),
+        get('arranger') && "Arranged by " + get('arranger'),
+        "Wurlitzer 153",
+        get('extra'),
+        [get('number') && "Roll No. " + get('number'), get('year'),
+         document.getElementById('label-time').checked && `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`].filter(Boolean).join("  ·  ")
+    ];
+    return document.getElementById('label-on').checked ? lines.filter(Boolean) : [];
 }
 
 let roll = null;   // what the page shows now
@@ -3227,7 +3289,7 @@ let roll = null;   // what the page shows now
 window.buildRollPage = function() {
     if (!currentMidi) return;
 
-    const { song, holes, lost, split } = getRollSong();
+    const { song, lost, split } = getRollSong();
     const box = document.getElementById('roll-pictures');
     box.innerHTML = '';
     if (!song.notes.length) {
@@ -3245,16 +3307,24 @@ window.buildRollPage = function() {
     const options = {
         px: ROLL_WIDTH, tile: ROLL_HEIGHT,
         speed: pixels / (ROLL_WIDTH / Render.PAPER.width) * 5,   // feet per minute
-        end: Math.max(...holes.map(h => h.t1)) + 0.5,
-        color: '#dcbc7c', style: 'chain',
+        color: ROLL_COLOR, style: 'chain',
+        label: getLabelLines(song.len),
         holes: document.getElementById('roll-holes').value,
         start: document.getElementById('roll-start').value
     };
+    // The song waits until the label has passed.
+    const labelTime = Render.labelPixels(options.label, ROLL_WIDTH) / pixels;
+    let lead = Math.max(ROLL_LEAD, Math.ceil(labelTime * 1000) / 1000 + Organ.CANCEL_DELAY);
+    lead += Render.quietJoins(Organ.rollHoles(song, { lead }), options);
+    const holes = Organ.rollHoles(song, { lead });
+    options.end = Math.max(...holes.map(h => h.t1)) + 0.5;
+    options.cuts = Render.cuts(holes, options);
+
     const size = Render.layout(options);
-    roll = { holes, options, size, string: Organ.encodeString(holes) };
+    roll = { holes, options, size, lead, string: Organ.encodeString(holes) };
 
     let info = `${size.tiles} picture${size.tiles === 1 ? '' : 's'}, ${ROLL_WIDTH} × ${ROLL_HEIGHT} pixels each. ` +
-               `Each one lasts ${(ROLL_HEIGHT / size.pps).toFixed(1)} seconds. Click a picture to download only that one.`;
+               `Each one lasts ${(ROLL_HEIGHT / size.pps).toFixed(1)} seconds. The song starts ${lead.toFixed(1)} seconds into the paper. Click a picture to download only that one.`;
     if (lost) info += ` ⚠️ ${lost} note${lost === 1 ? '' : 's'} left out because the organ has no pipe for ${lost === 1 ? 'it' : 'them'} (see Settings).`;
     if (split) info += ` ⚠️ In ${split} place${split === 1 ? '' : 's'} only part of a register is on. One hole works the whole register, so the roll turns all of it on.`;
     document.getElementById('roll-info').innerText = info;
@@ -3280,7 +3350,7 @@ function rollPictureName(i) {
 function rollPicture(i) {
     const canvas = document.createElement('canvas');
     Render.drawTile(canvas, roll.holes, roll.options, i);
-    return new Promise(done => canvas.toBlob(done, 'image/png'));
+    return Render.png(canvas, ROLL_COLOR);
 }
 
 window.downloadRoll = async function() {
@@ -3314,11 +3384,11 @@ window.downloadString = function() {
 
 window.downloadRoblox = function() {
     if (!roll) return;
-    // "Glowworm_Wurlitzer153" -> "Glowworm": this is the text on the song's button in the game.
-    const title = fileName.replace(/(_?W(urlitzer_?)?153)+$/i, "").replace(/_/g, " ").trim() || fileName;
-    const song = Luau.songModules(title, roll.options.end, roll.string, roll.size)[0];
+    // The title is the text on the song's button in the game.
+    const title = document.getElementById('label-title').value.trim() || songTitle();
+    const song = Luau.songModules(title, roll.options.end, roll.string, roll.size, roll.options.label, roll.lead)[0];
     song.name = title;
-    Render.save(new Blob([Luau.rbxmx([song])], { type: 'application/xml' }), title.replace(/ /g, "_") + "_song.rbxmx");
+    Render.save(new Blob([Luau.rbxmx([song])], { type: 'application/xml' }), title.replace(/[^\p{L}\p{N}\- ]+/gu, "").replace(/ /g, "_") + "_song.rbxmx");
 };
 
 window.downloadDecoder = function() {
@@ -3329,7 +3399,8 @@ window.downloadDecoder = function() {
 window.loadString = function() {
     let song;
     try {
-        song = Organ.songFromHoles(Organ.decodeString(document.getElementById('string-in').value), ROLL_LEAD);
+        const holes = Organ.decodeString(document.getElementById('string-in').value);
+        song = Organ.songFromHoles(holes, Organ.leadOf(holes));
     } catch (err) {
         alert(err.message);
         return;
@@ -3359,6 +3430,7 @@ window.loadString = function() {
         tracks[section].addNote({ midi: drum || hole.key, time: n.t0, duration: n.t1 - n.t0, velocity: 100 / 127 });
     });
     writeStopSpans(song.stops);
+    fillLabel("");
 
     document.getElementById('upload-panel').style.display = 'block';
     document.getElementById('routing-panel').style.display = 'none';

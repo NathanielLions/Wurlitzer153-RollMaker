@@ -394,6 +394,8 @@ function decodeString(text) {
   return holes.sort((a, b) => a.t0 - b.t0 || a.hole - b.hole);
 }
 
+// How long the blank paper at the start is: every roll from this app clears the stops 0.2 s before the song.
+const leadOf = holes => holes.length && holes[0].hole === CANCEL ? holes[0].t0 + CANCEL_DELAY : 0;
 function songFromHoles(holes, lead) {
   const notes = holes.filter(h => h.hole > CANCEL && h.hole !== REWIND).map(h => ({ hole: h.hole, t0: Math.max(0, h.t0 - lead), t1: h.t1 - lead })).filter(n => n.t1 > n.t0);
   if (!notes.length) throw new Error('There are no notes in this string.');
@@ -444,6 +446,6 @@ function writeMidi(song) {
   return out;
 }
 
-const api = { NOTES, noteName, SECTIONS, HOLES, RANKS, STOPS, ROLES, SNARE, DRUM, CANCEL, REWIND, CANCEL_DELAY, parseMidi, tempoMap, guessRoles, placeKey, buildSong, tidyStops, paintStop, stopPunches, rollHoles, rankNotes, encodeString, decodeString, songFromHoles, writeMidi };
+const api = { NOTES, noteName, SECTIONS, HOLES, RANKS, STOPS, ROLES, SNARE, DRUM, CANCEL, REWIND, CANCEL_DELAY, parseMidi, tempoMap, guessRoles, placeKey, buildSong, tidyStops, paintStop, stopPunches, rollHoles, rankNotes, encodeString, decodeString, leadOf, songFromHoles, writeMidi };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.Organ = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -36,6 +36,12 @@ It has to be opened as a web page (for example with GitHub Pages), because the p
 
 Stops stay on after their hole passes. Only hole 4 switches them off, and it switches off all three, so the app punches the others again. A stop drops 0.2 seconds after hole 4 opens unless its hole is punched first; that delay is this app's choice.
 
+## Joins and label
+
+The blank start is made up to a second longer so that as few holes as possible fall where two pictures meet. No hole is cut there: a long note gets one of its usual paper bridges, and the start of a short one moves by at most 11 pixels in the picture. The string keeps the exact times. The PNGs keep the paper's color under the holes, so smoothing in Roblox doesn't draw dark edges.
+
+The label is printed before the first hole, and the song waits until it has passed. The string and the pictures both include that leader. In the Roblox song, `Leader` is its length in seconds and `Label` is the list of printed lines, song name first.
+
 ## In Roblox
 
 "Download Roblox Song" gives one ModuleScript. Put it in `OrganMusic > Songs` of the Roblox organ, whose player already includes the decoder. For another game, "Download Roblox Decoder" gives `OrganPlayer` (string to notes) and `RollDisplay` (moving paper).

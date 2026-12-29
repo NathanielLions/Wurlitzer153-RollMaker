@@ -319,7 +319,8 @@ const lstr = s => '"' + String(s).replace(/[\\"]/g, '\\$&').replace(/[\r\n]+/g, 
 
 // Roblox refuses text over 199,999 characters in one script, so a very long song is cut into parts.
 const LIMIT = 190000;
-function songModules(title, seconds, data, roll) {
+// label = the lines printed at the start of the paper, leader = seconds of paper before the song.
+function songModules(title, seconds, data, roll, label, leader) {
   const pieces = [];
   let rest = data;
   while (rest.length > LIMIT) { const cut = rest.lastIndexOf('|', LIMIT) + 1; pieces.push(rest.slice(0, cut)); rest = rest.slice(cut); }
@@ -329,6 +330,10 @@ function songModules(title, seconds, data, roll) {
 return {
 	Title = ${lstr(title)},
 	Length = ${n(seconds)},
+	-- The song starts this many seconds into the roll. Length and Data include it.
+	Leader = ${n(leader || 0)},
+	-- Printed on that blank paper, from top to bottom. The first line is the song name, in large type.
+	Label = { ${(label || []).map(lstr).join(', ')} },
 	Roll = {
 		-- Put the image ids of the roll pictures here, in order: 123456789, 123456790, ...
 		Images = {},

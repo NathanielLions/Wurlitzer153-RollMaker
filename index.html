@@ -184,6 +184,49 @@
         </div>
 
         <div class="panel">
+            <h3>Label at the Start of the Paper</h3>
+            <p style="color: #7f8c8d;">Printed before the first hole. Empty lines are left out. "Download Ready MIDI" saves these too.</p>
+            <div class="settings-row">
+                <span>Print the Label</span>
+                <label class="switch">
+                    <input type="checkbox" id="label-on" checked onchange="buildRollPage()">
+                    <span class="slider-switch swell-bg"></span>
+                </label>
+            </div>
+            <div class="settings-row">
+                <span>Song Name</span>
+                <input type="text" id="label-title" class="mapping-input" style="width: 60%; text-align: left; font-size: 1em; box-sizing: border-box;" onchange="buildRollPage()">
+            </div>
+            <div class="settings-row">
+                <span>Composer</span>
+                <input type="text" id="label-composer" class="mapping-input" style="width: 60%; text-align: left; font-size: 1em; box-sizing: border-box;" onchange="buildRollPage()">
+            </div>
+            <div class="settings-row">
+                <span>Arranged By</span>
+                <input type="text" id="label-arranger" class="mapping-input" style="width: 60%; text-align: left; font-size: 1em; box-sizing: border-box;" onchange="buildRollPage()">
+            </div>
+            <div class="settings-row">
+                <span>Roll Number</span>
+                <input type="text" id="label-number" class="mapping-input" style="width: 60%; text-align: left; font-size: 1em; box-sizing: border-box;" onchange="buildRollPage()">
+            </div>
+            <div class="settings-row">
+                <span>Year</span>
+                <input type="text" id="label-year" class="mapping-input" style="width: 60%; text-align: left; font-size: 1em; box-sizing: border-box;" onchange="buildRollPage()">
+            </div>
+            <div class="settings-row">
+                <span>Extra Line</span>
+                <input type="text" id="label-extra" class="mapping-input" style="width: 60%; text-align: left; font-size: 1em; box-sizing: border-box;" onchange="buildRollPage()">
+            </div>
+            <div class="settings-row">
+                <span>Playing Time</span>
+                <label class="switch">
+                    <input type="checkbox" id="label-time" checked onchange="buildRollPage()">
+                    <span class="slider-switch swell-bg"></span>
+                </label>
+            </div>
+        </div>
+
+        <div class="panel">
             <h3>MIDI to String</h3>
             <p id="string-info" style="color: #7f8c8d;">Load a MIDI file first.</p>
             <textarea id="string-out" class="mapping-input" rows="5" readonly spellcheck="false" aria-label="Song string" style="width: 100%; box-sizing: border-box; text-align: left; font-family: monospace;"></textarea>

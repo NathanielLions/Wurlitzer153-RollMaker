@@ -6,11 +6,91 @@ const { HOLES } = root.Organ;
 const PAPER = { width: 7, pitch: 0.1227, hole: 0.07 };
 const MARGIN = (PAPER.width - 53 * PAPER.pitch) / 2;
 
-// o: {px, tile, speed (ft/min), end (seconds), color, holes:'clear'|'dark', style:'chain'|'slot', start:'bottom'|'top', mirror, lines}
+// o: {px, tile, speed (ft/min), end (seconds), color, holes:'clear'|'dark', style:'chain'|'slot', start:'bottom'|'top', mirror, lines, label: [text]}
 function layout(o) {
   const ppi = o.px / PAPER.width, pps = o.speed * 12 / 60 * ppi;
   const total = Math.max(1, Math.ceil(o.end * pps));
   return { ppi, pps, total, tiles: Math.ceil(total / o.tile), tileStuds: o.tile / ppi / 12, widthStuds: PAPER.width / 12, studsPerSecond: o.speed / 60 };
+}
+
+// The holes as they are cut in the paper: { x, a, b } in pixels from the start of the roll.
+// No hole touches the place where two pictures join, so every join is plain paper and can't be seen.
+function cuts(holes, o) {
+  const L = layout(o), w = PAPER.hole * L.ppi, slot = 0.30 * L.ppi, bridge = 0.035 * L.ppi, half = Math.max(3, bridge / 2), out = [];
+  const add = (hole, a, b) => {
+    const x = (MARGIN + (hole - 1) * PAPER.pitch) * L.ppi;
+    if (o.style === 'slot' || b - a < slot * 1.5) { out.push({ x: o.mirror ? o.px - x : x, a, b }); return; }
+    // Long notes are a row of slots with thin bridges, so the paper stays strong.
+    const k = Math.round((b - a) / (slot + bridge)), s = (b - a + bridge) / k - bridge;
+    for (let j = 0; j < k; j++) out.push({ x: o.mirror ? o.px - x : x, a: a + j * (s + bridge), b: a + j * (s + bridge) + s });
+  };
+  for (const n of holes) {
+    let a = n.t0 * L.pps; const end = Math.max(a + w, n.t1 * L.pps), parts = [];
+    for (let j = Math.floor((a - half) / o.tile + 1) * o.tile; j - half < end; j += o.tile) {   // each join this hole reaches
+      if (j - half > a) parts.push({ a, b: Math.min(end, j - half), join: 1 });
+      a = Math.max(a, j + half);
+    }
+    if (end > a) parts.push({ a, b: end, join: -1 });
+    // A piece shorter than half a hole is dropped, and one shorter than a hole grows away from the join.
+    let good = parts.filter(p => p.b - p.a >= w / 2);
+    if (!good.length) good = [parts.sort((x, y) => (y.b - y.a) - (x.b - x.a))[0]];
+    for (const p of good) {
+      if (p.b - p.a < w) { if (p.join > 0) p.a = p.b - w; else p.b = p.a + w; }
+      add(n.hole, p.a, p.b);
+    }
+  }
+  return out;
+}
+
+// How much longer the blank start should be (0 to 1 second) so that the joins fall where the fewest holes are.
+function quietJoins(holes, o) {
+  const L = layout(Object.assign({ end: 1 }, o)), w = PAPER.hole * L.ppi, chain = 0.45 * L.ppi, half = 3;
+  const spans = holes.map(n => [n.t0 * L.pps, Math.max(n.t0 * L.pps + w, n.t1 * L.pps)]);
+  let best = 0, least = Infinity;
+  for (let ms = 0; ms <= 1000; ms += 5) {
+    const move = ms / 1000 * L.pps; let cost = ms / 1e5;
+    for (const [s, e] of spans) {
+      const a = s + move, b = e + move, j = Math.floor((a - half) / o.tile + 1) * o.tile;
+      if (j - half >= b) continue;
+      const small = Math.min(j - a, b - j) < 3 * w;   // leaves a stub at the join
+      cost += small ? 3 : b - a < chain ? 1 : 0.2;    // in a long note the join looks like any other bridge
+    }
+    if (cost < least) { least = cost; best = ms; }
+  }
+  return best / 1000;
+}
+
+// ---------- The printed label at the start of the paper ----------
+const LABEL_FONT = 'Georgia, "Times New Roman", serif', LABEL_START = 70, LABEL_END = 150, LABEL_LINE = 1.28;
+// lines: the first one is the song name. Returns the rows with their sizes, and the paper the label needs.
+function labelRows(lines, px) {
+  const c = document.createElement('canvas').getContext('2d'), wide = px * 0.86, rows = [];
+  lines.forEach((text, i) => {
+    let size = px * (i ? 0.043 : 0.098);
+    const font = () => { c.font = `${i ? '' : 'bold '}${size}px ${LABEL_FONT}`; }, fits = t => c.measureText(t).width <= wide;
+    let split = [text]; font();
+    if (!fits(text)) {
+      if (!i) { size *= 0.8; font(); }
+      split = []; let row = '';
+      for (const word of text.split(/\s+/)) { const t = row ? row + ' ' + word : word; if (row && !fits(t)) { split.push(row); row = word; } else row = t; }
+      split.push(row);
+      while (!split.every(fits) && size > 8) { size *= 0.95; font(); }
+    }
+    split.forEach((t, k) => rows.push({ text: t, size, bold: !i, gap: k ? 0 : i === 1 ? px * 0.03 : 0 }));
+  });
+  return { rows, height: rows.reduce((h, r) => h + r.size * LABEL_LINE + r.gap, 0) };
+}
+const labelPixels = (lines, px) => lines.length ? Math.ceil(LABEL_START + labelRows(lines, px).height + LABEL_END) : 0;
+function drawLabel(c, o) {
+  const { rows, height } = labelRows(o.label, o.px);
+  let y = o.start === 'bottom' ? o.tile - LABEL_START - height : LABEL_START;
+  c.fillStyle = '#3b2716'; c.textAlign = 'center'; c.textBaseline = 'middle';
+  for (const r of rows) {
+    if (r.gap) { c.fillRect(o.px * 0.35, y + r.gap * 0.45, o.px * 0.3, 3); y += r.gap; }
+    c.font = `${r.bold ? 'bold ' : ''}${r.size}px ${LABEL_FONT}`;
+    c.fillText(r.text, o.px / 2, y + r.size * LABEL_LINE / 2);
+    y += r.size * LABEL_LINE;
+  }
 }
 
 // Draw picture i. scale < 1 makes a small preview of the same picture.
@@ -26,26 +106,42 @@ function drawTile(canvas, holes, o, i, scale) {
     for (let h = 1; h <= 54; h++) c.fillRect((MARGIN + (h - 1) * PAPER.pitch) * L.ppi - 0.5, 0, 1, o.tile);
   }
   const w = PAPER.hole * L.ppi, r = w * 0.3, y0 = i * o.tile, y1 = y0 + o.tile;
-  const slot = 0.30 * L.ppi, bridge = 0.035 * L.ppi;
+  if (i === 0 && o.label && o.label.length) drawLabel(c, o);
   if (o.holes === 'clear') c.globalCompositeOperation = 'destination-out';
   c.fillStyle = o.holes === 'clear' ? '#000' : '#17110b';
   c.beginPath();
-  const punch = (h, a, b) => {
-    if (b < y0 || a > y1) return;
-    let x = (MARGIN + (h - 1) * PAPER.pitch) * L.ppi; if (o.mirror) x = o.px - x;
-    const top = o.start === 'bottom' ? o.tile - (b - y0) : a - y0;
-    c.roundRect(x - w / 2, top, w, b - a, r);
-  };
-  for (const n of holes) {
-    const a = n.t0 * L.pps, b = Math.max(a + w, n.t1 * L.pps);
-    if (b < y0 || a > y1) continue;
-    if (o.style === 'slot' || b - a < slot * 1.5) { punch(n.hole, a, b); continue; }
-    // Long notes are a row of slots with thin bridges, so the paper stays strong.
-    const k = Math.round((b - a) / (slot + bridge)), s = (b - a + bridge) / k - bridge;
-    for (let j = 0; j < k; j++) punch(n.hole, a + j * (s + bridge), a + j * (s + bridge) + s);
+  for (const h of o.cuts || cuts(holes, o)) {
+    if (h.b < y0 || h.a > y1) continue;
+    const top = o.start === 'bottom' ? o.tile - (h.b - y0) : h.a - y0;
+    c.roundRect(h.x - w / 2, top, w, h.b - h.a, r);
   }
   c.fill();
   c.globalCompositeOperation = 'source-over';
+}
+
+// ---------- PNG ----------
+// A canvas saves see-through pixels as black, and Roblox's smoothing then draws dark edges round the holes.
+// So the PNG is written here, with the paper's color kept under the holes.
+async function png(canvas, color) {
+  const W = canvas.width, H = canvas.height;
+  if (typeof CompressionStream === 'undefined') return new Promise(done => canvas.toBlob(done, 'image/png'));
+  const px = canvas.getContext('2d').getImageData(0, 0, W, H).data, rgb = [1, 3, 5].map(k => parseInt(color.slice(k, k + 2), 16));
+  const raw = new Uint8Array(H * (W * 4 + 1));
+  for (let y = 0, p = 0, q = 0; y < H; y++) {
+    q++;
+    for (let x = 0; x < W; x++, p += 4, q += 4) {
+      const a = px[p + 3], from = a < 255 ? rgb : null;
+      raw[q] = from ? from[0] : px[p]; raw[q + 1] = from ? from[1] : px[p + 1]; raw[q + 2] = from ? from[2] : px[p + 2]; raw[q + 3] = a;
+    }
+  }
+  const data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+  const chunk = (name, d) => {
+    const c = new Uint8Array(d.length + 12), v = new DataView(c.buffer);
+    v.setUint32(0, d.length); for (let k = 0; k < 4; k++) c[4 + k] = name.charCodeAt(k);
+    c.set(d, 8); v.setUint32(d.length + 8, crc(c.subarray(4, d.length + 8))); return c;
+  };
+  const head = new Uint8Array(13), v = new DataView(head.buffer); v.setUint32(0, W); v.setUint32(4, H); head[8] = 8; head[9] = 6;
+  return new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', head), chunk('IDAT', data), chunk('IEND', new Uint8Array(0))], { type: 'image/png' });
 }
 
 // ---------- A small .zip writer (stored, since PNG is already packed) ----------
@@ -69,5 +165,5 @@ function save(blob, name) {
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name;
   document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 20000);
 }
-root.Render = { PAPER, layout, drawTile, zip, save };
+root.Render = { PAPER, cuts, quietJoins, labelPixels, png, layout, drawTile, zip, save };
 })(self);
