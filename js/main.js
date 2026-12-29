@@ -3423,9 +3423,12 @@ window.checkRollIds = function() {
     if (twice) info += ` ⚠️ ${twice} of them ${twice === 1 ? 'is' : 'are'} in the list twice.`;
     document.getElementById('roll-ids-info').innerText = info;
 
-    const inches = roll.options.end * roll.size.studsPerSecond * 12;
+    listRollSongs();
+    const songs = getRollSongs(), length = songs.reduce((t, s) => t + s.length, 0);
+    const inches = length * roll.size.studsPerSecond * 12;
     let size = `${(inches / 12).toFixed(1)} feet of paper. Wound up, the roll is ${RollModel.across(inches).toFixed(2)} inches across, on a ${RollModel.SIZE.tube} inch tube.`;
     if (roll.string.length > 190000 || roll.options.end > 600) size += " ⚠️ The Roblox organ can't play this song, because it is longer than 10 minutes or 190,000 characters.";
+    if (songs.some(s => s.paper !== songs[0].paper)) size += " ⚠️ The songs have different paper colors, so the paper changes color where the next song starts.";
     document.getElementById('roll-size').innerText = size;
 };
 
@@ -3435,25 +3438,77 @@ window.reverseRollIds = function() {
     checkRollIds();
 };
 
+// ---------- More songs on one roll ----------
+// Songs from other paper roll files, in playing order, with THIS_SONG where the open song goes.
+const THIS_SONG = {};
+let rollSongs = [THIS_SONG];
+
+function getThisSong() {
+    const get = field => document.getElementById('label-' + field).value.trim();
+    return {
+        title: get('title') || songTitle(), composer: get('composer'), arranger: get('arranger'),
+        label: roll.options.label, length: roll.options.end, leader: roll.lead, tileStuds: roll.size.tileStuds, notes: roll.string,
+        pictures: RollModel.readIds(document.getElementById('roll-ids').value),
+        paper: document.getElementById('roll-color').value
+    };
+}
+
+const getRollSongs = () => rollSongs.map(s => s === THIS_SONG ? getThisSong() : s);
+
+window.addRollFiles = async function(input) {
+    const files = [...input.files];
+    input.value = '';   // so the same file can be picked again
+    for (const file of files) {
+        try {
+            const songs = RollModel.readFile(await file.text(), Organ.decodeString);
+            if (rollSongs.length + songs.length > RollModel.MOST_SONGS) throw new Error(`A roll can have ${RollModel.MOST_SONGS} songs at most.`);
+            if (songs.some(s => Math.abs(s.studsPerSecond / roll.size.studsPerSecond - 1) > 0.001)) throw new Error("Its paper speed is not the same as this song's. One roll has one speed.");
+            rollSongs.push(...songs);
+        } catch (err) {
+            alert(`${file.name}: ${err.message}`);
+        }
+    }
+    checkRollIds();
+};
+
+function listRollSongs() {
+    const body = document.getElementById('roll-songs');
+    document.getElementById('roll-more').style.display = rollSongs.length > 1 ? 'block' : 'none';
+    body.innerHTML = '';
+    getRollSongs().forEach((song, i) => {
+        const row = body.insertRow(), time = Math.round(song.length);
+        const button = (text, name, off, act) => {
+            const b = document.createElement('button');
+            b.className = text === 'X' ? 'del-btn' : 'nudge-btn'; b.innerText = text; b.title = name; b.disabled = off;
+            b.onclick = () => { act(); checkRollIds(); };
+            return b;
+        };
+        const move = step => () => { const [s] = rollSongs.splice(i, 1); rollSongs.splice(i + step, 0, s); };
+        row.insertCell().innerText = i + 1;
+        row.insertCell().innerText = song.title + (rollSongs[i] === THIS_SONG ? " (open now)" : "");
+        row.insertCell().innerText = `${Math.floor(time / 60)}:${String(time % 60).padStart(2, '0')}`;
+        row.insertCell().innerText = song.pictures.length || "None yet";
+        row.insertCell().append(button('▲', 'Move up', i === 0, move(-1)), ' ', button('▼', 'Move down', i === rollSongs.length - 1, move(1)));
+        row.insertCell().append(rollSongs[i] === THIS_SONG ? '' : button('X', 'Remove', false, () => rollSongs.splice(i, 1)));
+    });
+}
+
 window.downloadPaperRoll = function() {
     if (!roll) return;
-    const ids = RollModel.readIds(document.getElementById('roll-ids').value);
+    const songs = getRollSongs(), ids = getThisSong().pictures;
     if (ids.length && ids.length !== roll.size.tiles &&
         !confirm(`This song has ${roll.size.tiles} pictures, but there are ${ids.length} IDs. Download the roll anyway?`)) return;
 
-    const get = field => document.getElementById('label-' + field).value.trim();
-    const title = get('title') || songTitle();
+    const one = songs.length === 1, paper = songs[0].paper;
+    const title = one ? songs[0].title : document.getElementById('roll-name').value.trim() || `${songs[0].title} and ${songs.length - 1} More`;
     const model = RollModel.rbxmx({
-        title, composer: get('composer'), arranger: get('arranger'),
-        label: roll.options.label,
+        title, songs, paper,
+        number: document.getElementById('label-number').value.trim(),
         labelRows: { px: ROLL_WIDTH, ...Render.labelRows(roll.options.label, ROLL_WIDTH) },
-        length: roll.options.end, leader: roll.lead,
-        studsPerSecond: roll.size.studsPerSecond, tileStuds: roll.size.tileStuds,
-        notes: roll.string, pictures: ids,
-        paper: document.getElementById('roll-color').value,
+        studsPerSecond: roll.size.studsPerSecond,
         stamps: roll.options.stamps.map(id => ({ ...Logos.LOGOS[id], boxes: Logos.boxes(id, 72) })),
-        color: [205, 200, 190].map((tint, i) => Math.round(parseInt(roll.options.color.slice(1 + 2 * i, 3 + 2 * i), 16) * tint / 255))   // dimmed like the paper in the organ
-    });
+        color: [205, 200, 190].map((tint, i) => Math.round(parseInt(PAPER_COLORS[paper].slice(1 + 2 * i, 3 + 2 * i), 16) * tint / 255))   // dimmed like the paper in the organ
+    }, document.getElementById('roll-box').checked);
     Render.save(new Blob([model], { type: 'application/xml' }), fileSafe(title) + "_paper_roll.rbxmx");
 };
 

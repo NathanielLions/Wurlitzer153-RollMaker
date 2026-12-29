@@ -1,7 +1,8 @@
-// The paper roll as a Roblox model: a real-looking roll that carries one song. It holds only data, no scripts.
+// The paper roll as a Roblox model: a real-looking roll that carries one or more songs, in its cardboard box if you like.
+// It holds only data, no scripts.
 (function (root) {
 'use strict';
-const TAG = 'Wurlitzer153Roll', FORMAT = 1, FOOT = 1 / 12;   // 1 stud = 1 foot
+const TAG = 'Wurlitzer153Roll', BOX_TAG = 'Wurlitzer153RollBox', MOST_SONGS = 20, FOOT = 1 / 12;   // 1 stud = 1 foot
 // Inches. Tube: Mechanical Music Digest, "Identifying Music Rolls". Paper thickness: measured from a video of an original
 // roll (the take-up spool grows from 2.9 to 3.1 inches in four minutes), so about 0.0025, give or take 0.0005.
 const SIZE = { width: 7, inside: 2, tube: 2.25, thick: 0.0025 };
@@ -14,6 +15,9 @@ const COLOR = { end: [112, 116, 114], tube: [146, 146, 138], inside: [104, 104, 
 // The leader's outline: inches from the roll, half the width. From the video; the very end is hidden by a hand, so a guess.
 const LEADER = [[0, 3.5], [2.6, 3.5], [3.4, 3.2], [4.2, 2.6], [5, 1.95], [5.8, 1.6], [7, 1.4], [8.6, 1.2], [9, 0.9]];
 const LABEL = { from: 0.45, width: 4.2, stamp: 150 };
+// The box, in inches: black, with the label on its end, like the original box on top of the organ in the same video.
+// The label's place and layout are from there. How the lid fits, the wall thickness and the exact size are guesses.
+const BOX = { side: 4.3, long: 7.5, wall: 0.07, label: 3, color: [36, 35, 42], inside: [92, 86, 76] };
 
 // ---------- Values as Roblox writes them ----------
 const bytes = s => new TextEncoder().encode(s);
@@ -43,74 +47,167 @@ const P = {
 };
 const STRAIGHT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
-// roll: { title, composer, arranger, label: [lines], labelRows: {rows, height, px}, length, leader (seconds), studsPerSecond,
-//         tileStuds, notes (the song string), pictures: [ids], paper: 'tan' | 'green' | 'white', stamps: [logos.js], color: [r, g, b] }
-// The parts, for the file and for drawing a preview.
-function parts(roll) {
-  const inches = roll.length * roll.studsPerSecond * 12, D = across(inches) * FOOT, W = SIZE.width * FOOT, R = D / 2;
-  const up = 0.005, y = R + up, list = [];   // the roll lies on its own leader
-  list.push({ name: 'Paper', shape: 'cylinder', size: [W, D, D], at: [0, y, 0], turn: STRAIGHT, color: roll.color, hidden: true });   // what you click and bump into
-  // Walls around the hollow middle: flat strips side by side.
-  const wall = (name, inner, outer, width, count, color, from = 0, to = count) => {
-    for (let i = from; i < to; i++) {
-      const a = 2 * Math.PI * (i + 0.5) / count, c = Math.cos(a), s = Math.sin(a), mid = (inner + outer) / 2;   // a = 0 is the bottom, then up the back
-      list.push({ name, shape: 'block', size: [width, outer - inner, 2 * outer * Math.tan(Math.PI / count)], at: [0, y - mid * c, -mid * s], turn: [1, 0, 0, 0, -c, s, 0, -s, -c], color });
-    }
+// roll: { title, number, studsPerSecond, paper: 'tan' | 'green' | 'white', color: [r, g, b], stamps: [logos.js],
+//         labelRows: {rows, height, px} for a roll with one song, songs: [song, ...] }
+// song: { title, composer, arranger, label: [lines], length, leader (seconds), tileStuds, notes (the song string), pictures: [ids], paper }
+
+// What is printed on a label: { px, tall, rows: [{ text, size, bold, gap, left }], first: y of the first row, stampTop }
+function smallLabel(roll) {   // one song: the same lines as at the start of the paper
+  const first = 25 + (roll.stamps.length ? LABEL.stamp + 25 : 0);
+  return { px: roll.labelRows.px, tall: first + roll.labelRows.height + 45, rows: roll.labelRows.rows, first, stampTop: 25 };
+}
+function listLabel(roll) {   // laid out like the original label: the maker, the organ, the roll, then the songs in order
+  const px = 1024, tall = 1195, room = tall - 90 - (roll.stamps.length ? LABEL.stamp + 40 : 0), rows = [], add = (text, size, o) => text && rows.push({ text, size, gap: 0, ...o });
+  add('Wurlitzer', 120, { bold: true });
+  add('Military Band Organ', 66, { bold: true });
+  add('Style 153', 40);
+  add(roll.number && 'Roll No. ' + roll.number, 40);
+  if (roll.songs.length > 1) {
+    add(roll.title, 58, { bold: true, gap: 14 });
+    roll.songs.forEach((s, i) => add(`${i + 1}. ${s.title}${s.composer ? ', ' + s.composer : ''}`, 50, { left: true, gap: i ? 6 : 18 }));
+  } else {
+    const s = roll.songs[0], year = s.label.length ? s.label[s.label.length - 1] : '';
+    add(s.title, 104, { bold: true, gap: 50 });
+    add(s.composer && 'Music by ' + s.composer, 50, { gap: 14 });
+    add(s.arranger && 'Arranged by ' + s.arranger, 50);
+    if (/^[\d:]|·/.test(year)) add(year.replace(/^Roll No\. .*?(  ·  |$)/, ''), 44);
+  }
+  const height = () => rows.reduce((h, r) => h + r.gap + r.size * 1.28, 0), k = Math.min(1, room / height());
+  for (const r of rows) { r.size *= k; r.gap *= k; }
+  return { px, tall, rows, first: 45, stampTop: tall - LABEL.stamp - 45 };
+}
+
+// The parts, for the file and for drawing a preview. boxed: the leader is wrapped round the roll, as it is in its box.
+function parts(roll, boxed) {
+  const length = roll.songs.reduce((t, s) => t + s.length, 0);
+  const inches = length * roll.studsPerSecond * 12, D = across(inches) * FOOT, W = SIZE.width * FOOT, R = D / 2;
+  const up = boxed ? 0.007 : 0.005, y = R + up, list = [];   // the roll lies on its own leader
+  list.push({ name: 'Paper', shape: 'cylinder', size: [W, D, D], at: [0, y, 0], turn: STRAIGHT, color: roll.color, hidden: true, solid: true });   // what you click and bump into
+  // A flat strip on the outside of a circle. a = 0 is the bottom, then up the back.
+  const strip = (name, a, inner, outer, width, along, color, x = 0) => {
+    const c = Math.cos(a), s = Math.sin(a), mid = (inner + outer) / 2;
+    list.push({ name, shape: 'block', size: [width, outer - inner, along], at: [x, y - mid * c, -mid * s], turn: [1, 0, 0, 0, -c, s, 0, -s, -c], color });
+  };
+  // Walls around the hollow middle: strips side by side.
+  const wall = (name, inner, outer, width, count, color, to = count) => {
+    for (let i = 0; i < to; i++) strip(name, 2 * Math.PI * (i + 0.5) / count, inner, outer, width, 2 * outer * Math.tan(Math.PI / count), color);
   };
   const tube = SIZE.tube * FOOT / 2, bore = SIZE.inside * FOOT / 2, skin = 0.0015, STRIPS = 32;
   wall('PaperOutside', R - skin, R, W, 48, roll.color);
   wall('PaperEdge', tube - 0.002, (R - skin * 0.5) * Math.cos(Math.PI / STRIPS), W + 0.002, STRIPS, COLOR.end);
   wall('Tube', bore + 0.002, tube, W + 0.004, 16, COLOR.tube);
   wall('TubeInside', bore, bore + 0.003, W + 0.003, 16, COLOR.inside);
-  // The leader: red outside, brown inside. It comes round the back of the roll and lies open in front.
-  wall('LeaderBack', R, R + 0.002, W, STRIPS, COLOR.back, 0, 11);
-  for (const [name, height, color] of [['LeaderBack', 0.001, COLOR.back], ['Leader', 0.003, COLOR.leader]]) for (let i = 1; i < LEADER.length; i++) {
-    const [z0, w0, z1, w1] = [...LEADER[i - 1], ...LEADER[i]].map(v => v * FOOT), z = (z0 + z1) / 2, long = z1 - z0;
-    list.push({ name, shape: 'block', size: [w1 * 2, 0.002, long], at: [0, height, z], turn: STRAIGHT, color });
-    if (w0 - w1 > 1e-6) for (const s of [1, -1]) list.push({ name, shape: 'wedge', size: [0.002, long, w0 - w1], at: [s * (w0 + w1) / 2, height, z], turn: [0, 0, -s, -s, 0, 0, 0, 1, 0], color });
+  // The leader: red outside, brown inside.
+  if (boxed) {
+    // Wound round the roll like the rest of the paper, with its end on top, a little to the front.
+    const total = LEADER[LEADER.length - 1][0] * FOOT, half = z => { const i = Math.max(1, LEADER.findIndex(l => l[0] >= z)), [z0, w0] = LEADER[i - 1], [z1, w1] = LEADER[i]; return w0 + (w1 - w0) * (z - z0) / (z1 - z0); };
+    const steps = Math.ceil(total / (2 * Math.PI * R) * 90), step = total / steps, end = Math.PI * 1.12;
+    for (let i = 0; i < steps; i++) {
+      const z = (i + 0.5) * step, a = end - (total - z) / R, layer = R + 0.0015 + 0.003 * z / (2 * Math.PI * R);
+      strip('LeaderBack', a, layer - 0.0015, layer + 0.0015, 2 * half(z / FOOT) * FOOT, step * (layer + 0.0015) / R + 0.0005, COLOR.back);
+    }
+  } else {
+    // It comes round the back of the roll and lies open in front.
+    wall('LeaderBack', R, R + 0.002, W, STRIPS, COLOR.back, 11);
+    for (const [name, height, color] of [['LeaderBack', 0.001, COLOR.back], ['Leader', 0.003, COLOR.leader]]) for (let i = 1; i < LEADER.length; i++) {
+      const [z0, w0, z1, w1] = [...LEADER[i - 1], ...LEADER[i]].map(v => v * FOOT), z = (z0 + z1) / 2, long = z1 - z0;
+      list.push({ name, shape: 'block', size: [w1 * 2, 0.002, long], at: [0, height, z], turn: STRAIGHT, color });
+      if (w0 - w1 > 1e-6) for (const s of [1, -1]) list.push({ name, shape: 'wedge', size: [0.002, long, w0 - w1], at: [s * (w0 + w1) / 2, height, z], turn: [0, 0, -s, -s, 0, 0, 0, 1, 0], color });
+    }
+    const one = roll.songs.length === 1, label = one ? smallLabel(roll) : listLabel(roll), wide = (one ? LABEL.width : BOX.label) * FOOT, high = wide * label.tall / label.px;
+    if (label.rows.length || roll.stamps.length) list.push({ name: 'Label', shape: 'block', size: [wide, high, 0.002], at: [0, 0.005, LABEL.from * FOOT + R * 0.35 + high / 2], turn: [-1, 0, 0, 0, 0, -1, 0, -1, 0], color: COLOR.label[roll.paper], label });
   }
-  const shown = roll.stamps, text = 25 + (shown.length ? LABEL.stamp + 25 : 0);
-  const scale = LABEL.width * FOOT / roll.labelRows.px, tall = text + roll.labelRows.height + 45, high = tall * scale;
-  list.push({ name: 'Label', shape: 'block', size: [LABEL.width * FOOT, high, 0.002], at: [0, 0.005, LABEL.from * FOOT + R * 0.35 + high / 2], turn: [-1, 0, 0, 0, 0, -1, 0, -1, 0], color: COLOR.label[roll.paper], label: true });
-  return { list, diameter: D, inches, tall, text, shown };
+  return { list, diameter: D, inches, length, height: y + R };
 }
 
-function rbxmx(roll) {
+// The box is open: the roll lies in the bottom, and the lid stands behind it. Its label is on the end.
+function boxParts(roll, across) {
+  const t = BOX.wall * FOOT, side = Math.max(BOX.side, across / FOOT + 0.45) * FOOT, long = BOX.long * FOOT, back = -(side + 1.2 * FOOT);
+  const shell = (w, h, d, floor, z) => [   // five plates: the closed side is the floor of the bottom, or the top of the lid
+    { size: [w, t, d], at: [0, floor ? t / 2 : h - t / 2, z] },
+    ...[1, -1].map(s => ({ size: [w, h - t, t], at: [0, floor ? (h + t) / 2 : (h - t) / 2, z + s * (d - t) / 2] })),
+    ...[1, -1].map(s => ({ size: [t, h - t, d - 2 * t], at: [s * (w - t) / 2, floor ? (h + t) / 2 : (h - t) / 2, z] }))
+  ].map(p => ({ name: 'Cardboard', shape: 'block', turn: STRAIGHT, color: BOX.color, solid: true, ...p }));
+  const gap = 0.02 * FOOT, bottom = shell(long, side - t, side, true, 0), lid = shell(long + 2 * (t + gap), side, side + 2 * (t + gap), false, back);
+  bottom[0].color = BOX.inside;
+  const label = listLabel(roll), wide = BOX.label * FOOT, high = wide * label.tall / label.px;
+  lid.push({ name: 'Label', shape: 'block', size: [wide, high, 0.002], at: [(long + 2 * (t + gap)) / 2 + 0.001, side / 2, back], turn: [0, 0, -1, 0, 1, 0, 1, 0, 0], color: COLOR.label.tan, label });
+  return { bottom, lid, floor: t, back };
+}
+
+// boxed: put the roll in its cardboard box.
+function rbxmx(roll, boxed) {
   let ref = 0;
   const item = (cls, props, kids) => { const id = 'RBX' + ref++; return { id, xml: `<Item class="${cls}" referent="${id}"><Properties>${props}</Properties>${(kids || []).map(k => k.xml).join('')}</Item>` }; };
-  const shape = parts(roll);
-  const items = shape.list.map(p => {
-    let kids = [];
-    if (p.label && (roll.labelRows.rows.length || shape.shown.length)) {
-      // The same lines as on the pictures, from the top down, near the loose end.
-      const tall = shape.tall; let y = shape.text;
-      const lines = roll.labelRows.rows.map((r, i) => {
-        y += r.gap; const h = r.size * 1.28;
-        const l = item('TextLabel', P.string('Name', 'Line' + (i + 1)) + P.string('Text', r.text) + P.udim2('Size', [0.9, h / tall]) + P.udim2('Position', [0.05, y / tall]) + P.float('BackgroundTransparency', 1) + P.token('BorderMode', 0)
-          + `<Font name="FontFace"><Family><url>rbxasset://fonts/families/Merriweather.json</url></Family><Weight>${r.bold ? 700 : 400}</Weight><Style>Normal</Style></Font>` + P.color('TextColor3', COLOR.ink) + P.bool('TextScaled', true));
-        y += h; return l;
-      });
-      const wide = s => s.width / s.height * LABEL.stamp, px = roll.labelRows.px;
-      let x = (px - shape.shown.reduce((w, s) => w + wide(s), 50 * (shape.shown.length - 1))) / 2;
-      for (const s of shape.shown) {
-        const { columns, rows, list } = s.boxes;
-        lines.push(item('Frame', P.string('Name', s.name) + P.float('BackgroundTransparency', 1) + P.udim2('Size', [wide(s) / px, LABEL.stamp / tall]) + P.udim2('Position', [x / px, 25 / tall]),
-          list.map(b => item('Frame', P.string('Name', 'Ink') + P.color('BackgroundColor3', COLOR.ink) + P.token('BorderMode', 0) + `<int name="BorderSizePixel">0</int>` + P.udim2('Size', [(b[2] + 0.1) / columns, (b[3] + 0.1) / rows]) + P.udim2('Position', [b[0] / columns, b[1] / rows])))));
-        x += wide(s) + 50;
-      }
-      kids = [item('SurfaceGui', P.string('Name', 'Label') + P.token('Face', 5) + P.token('SizingMode', 0) + `<Vector2 name="CanvasSize"><X>${roll.labelRows.px}</X><Y>${Math.round(tall)}</Y></Vector2>` + P.float('LightInfluence', 1) + P.float('MaxDistance', 40), lines)];
+  const print = label => {
+    let y = label.first; const { px, tall } = label;
+    const lines = label.rows.map((r, i) => {
+      y += r.gap; const h = r.size * 1.28;
+      const l = item('TextLabel', P.string('Name', 'Line' + (i + 1)) + P.string('Text', r.text) + P.udim2('Size', [0.9, h / tall]) + P.udim2('Position', [0.05, y / tall]) + P.float('BackgroundTransparency', 1) + P.token('BorderMode', 0) + (r.left ? P.token('TextXAlignment', 0) : '')
+        + `<Font name="FontFace"><Family><url>rbxasset://fonts/families/Merriweather.json</url></Family><Weight>${r.bold ? 700 : 400}</Weight><Style>Normal</Style></Font>` + P.color('TextColor3', COLOR.ink) + P.bool('TextScaled', true));
+      y += h; return l;
+    });
+    const wide = s => s.width / s.height * LABEL.stamp;
+    let x = (px - roll.stamps.reduce((w, s) => w + wide(s), 50 * (roll.stamps.length - 1))) / 2;
+    for (const s of roll.stamps) {
+      const { columns, rows, list } = s.boxes;
+      lines.push(item('Frame', P.string('Name', s.name) + P.float('BackgroundTransparency', 1) + P.udim2('Size', [wide(s) / px, LABEL.stamp / tall]) + P.udim2('Position', [x / px, label.stampTop / tall]),
+        list.map(b => item('Frame', P.string('Name', 'Ink') + P.color('BackgroundColor3', COLOR.ink) + P.token('BorderMode', 0) + `<int name="BorderSizePixel">0</int>` + P.udim2('Size', [(b[2] + 0.1) / columns, (b[3] + 0.1) / rows]) + P.udim2('Position', [b[0] / columns, b[1] / rows])))));
+      x += wide(s) + 50;
     }
-    return item(p.shape === 'wedge' ? 'WedgePart' : 'Part', P.string('Name', p.name) + P.bool('Anchored', true) + P.bool('CanCollide', !!p.hidden) + P.bool('CanQuery', !!p.hidden) + P.bool('CanTouch', !!p.hidden) + P.float('Transparency', p.hidden ? 1 : 0) + P.cframe('CFrame', p.at, p.turn) + P.color8('Color3uint8', p.color) + P.token('Material', 272)
-      + P.token('TopSurface', 0) + P.token('BottomSurface', 0) + P.v3('size', p.size) + (p.shape === 'wedge' ? '' : P.token('shape', p.shape === 'cylinder' ? 2 : 1)), kids);
-  });
-  const notes = item('StringValue', P.string('Name', 'Notes') + P.string('Value', roll.notes));
-  const info = {
-    RollFormat: FORMAT, Title: roll.title, Composer: roll.composer || '', ArrangedBy: roll.arranger || '', Label: roll.label.join('\n'),
-    Length: +roll.length.toFixed(3), Leader: +roll.leader.toFixed(3), PaperSpeed: +roll.studsPerSecond.toFixed(6), PaperFeet: +(shape.inches / 12).toFixed(2), PictureStuds: +roll.tileStuds.toFixed(6),
-    PaperColor: roll.paper, Stamps: roll.stamps.map(s => s.name).join(', '), DecalIds: roll.pictures.join(', ')
+    return item('SurfaceGui', P.string('Name', 'Label') + P.token('Face', 5) + P.token('SizingMode', 0) + `<Vector2 name="CanvasSize"><X>${px}</X><Y>${Math.round(tall)}</Y></Vector2>` + P.float('LightInfluence', 1) + P.float('MaxDistance', 40), lines);
   };
-  const model = item('Model', P.string('Name', 'Paper Roll - ' + roll.title) + P.ref('PrimaryPart', items[0].id) + P.binary('Tags', base64(bytes(TAG))) + P.binary('AttributesSerialize', attributes(info)), [...items, notes]);
-  return '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="4">' + model.xml + '</roblox>';
+  const part = up => p => item(p.shape === 'wedge' ? 'WedgePart' : 'Part', P.string('Name', p.name) + P.bool('Anchored', true) + P.bool('CanCollide', !!p.solid) + P.bool('CanQuery', !!p.solid) + P.bool('CanTouch', !!p.solid) + P.float('Transparency', p.hidden ? 1 : 0)
+    + P.cframe('CFrame', [p.at[0], p.at[1] + up, p.at[2]], p.turn) + P.color8('Color3uint8', p.color) + P.token('Material', 272) + P.token('TopSurface', 0) + P.token('BottomSurface', 0) + P.v3('size', p.size) + (p.shape === 'wedge' ? '' : P.token('shape', p.shape === 'cylinder' ? 2 : 1)), p.label ? [print(p.label)] : []);
+  const model = (name, tag, info, first, kids) => item('Model', P.string('Name', name) + P.ref('PrimaryPart', first.id) + (tag ? P.binary('Tags', base64(bytes(tag))) : '') + (info ? P.binary('AttributesSerialize', attributes(info)) : ''), kids);
+
+  const shape = parts(roll, boxed), one = roll.songs.length === 1, box = boxed && boxParts(roll, shape.diameter);
+  const about = s => ({ Title: s.title, Composer: s.composer || '', ArrangedBy: s.arranger || '', Label: s.label.join('\n'), Length: +s.length.toFixed(3), Leader: +s.leader.toFixed(3), PictureStuds: +s.tileStuds.toFixed(6), PaperColor: s.paper, DecalIds: s.pictures.join(', ') });
+  const notes = s => item('StringValue', P.string('Name', 'Notes') + P.string('Value', s.notes));
+  const whole = { PaperSpeed: +roll.studsPerSecond.toFixed(6), PaperFeet: +(shape.inches / 12).toFixed(2), Stamps: roll.stamps.map(s => s.name).join(', ') };
+  const body = shape.list.map(part(box ? box.floor : 0));
+  const paper = model('Paper Roll - ' + roll.title, TAG,
+    one ? { RollFormat: 1, ...about(roll.songs[0]), ...whole } : { RollFormat: 2, Title: roll.title, RollNumber: roll.number || '', Length: +shape.length.toFixed(3), PaperColor: roll.paper, ...whole },
+    body[0], [...body, one ? notes(roll.songs[0]) : item('Folder', P.string('Name', 'Songs'), roll.songs.map((s, i) => item('Folder', P.string('Name', 'Song' + String(i + 1).padStart(2, '0')) + P.binary('AttributesSerialize', attributes(about(s))), [notes(s)])))]);
+  let all = paper;
+  if (box) {
+    const bottom = box.bottom.map(part(0)), lid = box.lid.map(part(0));
+    // LidBack: how far back the lid stands. Move it this many studs forward to close the box.
+    all = model('Roll Box - ' + roll.title, BOX_TAG, { Title: roll.title, LidBack: +(-box.back).toFixed(4) }, bottom[0], [model('Bottom', '', null, bottom[0], bottom), model('Lid', '', null, lid[0], lid), paper]);
+  }
+  return '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="4">' + all.xml + '</roblox>';
+}
+
+// ---------- Reading a paper roll file back ----------
+// The file can come from anybody, so everything is checked, and only the songs are taken out of it.
+function readAttributes(text) {
+  const b = Uint8Array.from(atob(text.replace(/\s+/g, '')), c => c.charCodeAt(0)), v = new DataView(b.buffer), out = {}; let i = 4;
+  const word = () => { const n = v.getUint32(i, true); i += 4; if (n > b.length - i) throw new Error(); i += n; return new TextDecoder().decode(b.subarray(i - n, i)); };
+  for (let n = v.getUint32(0, true); n > 0; n--) { const k = word(), type = b[i++]; if (type === 2) out[k] = word(); else if (type === 6) { out[k] = v.getFloat64(i, true); i += 8; } else if (type === 3) out[k] = !!b[i++]; else throw new Error(); }
+  return out;
+}
+function readFile(xml, check) {   // check(notes) throws when the song string is wrong
+  const wrong = () => new Error("This isn't a paper roll file from this page (.rbxmx).");
+  const doc = new DOMParser().parseFromString(xml, 'text/xml');
+  if (doc.querySelector('parsererror')) throw wrong();
+  const prop = (item, name) => { const p = [...item.children].find(c => c.tagName === 'Properties'), e = p && [...p.children].find(c => c.getAttribute('name') === name); return e ? e.textContent : ''; };
+  const kids = (item, name) => [...item.children].filter(c => c.tagName === 'Item' && prop(c, 'Name') === name);
+  const about = item => { try { return readAttributes(prop(item, 'AttributesSerialize')); } catch (err) { return {}; } };
+  const songs = [];
+  for (const model of doc.querySelectorAll('Item[class="Model"]')) {
+    const info = about(model); if (info.RollFormat !== 1 && info.RollFormat !== 2) continue;
+    const folder = kids(model, 'Songs')[0], sources = info.RollFormat === 1 ? [model] : folder ? [...folder.children].filter(c => c.tagName === 'Item') : [];
+    for (const s of sources) {
+      const a = s === model ? info : about(s), value = kids(s, 'Notes')[0], notes = value ? prop(value, 'Value').trim() : '', text = (k, most) => typeof a[k] === 'string' ? a[k].slice(0, most) : '';
+      const ok = (n, least, most) => typeof n === 'number' && n >= least && n <= most;
+      if (!notes || !ok(a.Length, 0.1, 36000) || !ok(a.PictureStuds, 0.01, 100) || !ok(info.PaperSpeed, 0.001, 10)) throw wrong();
+      check(notes);
+      songs.push({ title: text('Title', 100) || 'Untitled', composer: text('Composer', 100), arranger: text('ArrangedBy', 100), label: text('Label', 1000).split('\n').filter(Boolean).slice(0, 12), length: a.Length, leader: ok(a.Leader, 0, a.Length) ? a.Leader : 0,
+        tileStuds: a.PictureStuds, notes, pictures: readIds(text('DecalIds', 2000)), paper: COLOR.label[a.PaperColor] ? a.PaperColor : 'tan', studsPerSecond: info.PaperSpeed });
+    }
+  }
+  if (!songs.length) throw wrong();
+  return songs;
 }
 
 // Asset ids from anything pasted: plain numbers, rbxassetid:// addresses or web links, one per line or with commas.
@@ -118,6 +215,6 @@ function readIds(text) {
   return String(text).split(/[\s,;]+/).map(s => (s.match(/\d{6,}/) || [])[0]).filter(Boolean);
 }
 
-const api = { TAG, FORMAT, SIZE, COLOR, across, parts, rbxmx, readIds };
+const api = { TAG, BOX_TAG, MOST_SONGS, SIZE, COLOR, across, parts, rbxmx, readIds, readFile };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RollModel = api;
 })(typeof self !== 'undefined' ? self : this);
