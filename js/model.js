@@ -16,7 +16,7 @@ const across = inches => Math.sqrt(SIZE.tube * SIZE.tube + 4 * inches * SIZE.thi
 const COLOR = { end: [112, 116, 114], tube: [146, 146, 138], inside: [104, 104, 98], back: [124, 28, 40], leader: [168, 126, 96], label: { tan: [186, 174, 148], green: [168, 178, 146], white: [186, 183, 174] }, ink: [44, 36, 28] };
 // The leader's outline: inches from the roll, half the width. From the video; the very end is hidden by a hand, so a guess.
 const LEADER = [[0, 3.5], [2.6, 3.5], [3.4, 3.2], [4.2, 2.6], [5, 1.95], [5.8, 1.6], [7, 1.4], [8.6, 1.2], [9, 0.9]];
-const LABEL = { from: 0.45, width: 4.2, stamp: 150 };
+const LABEL = { from: 0.45, width: 4.2, stamp: 170 };
 // The box, in inches: black, with the label on its end, like the original box on top of the organ in the same video.
 // The label's place and layout are from there. How the lid fits, the wall thickness and the exact size are guesses.
 const BOX = { side: 4.3, long: 7.5, wall: 0.07, label: 3, color: [36, 35, 42], inside: [92, 86, 76] };
@@ -45,6 +45,7 @@ const P = {
   color: (n, v) => `<Color3 name="${n}"><R>${num(v[0] / 255)}</R><G>${num(v[1] / 255)}</G><B>${num(v[2] / 255)}</B></Color3>`,
   color8: (n, v) => `<Color3uint8 name="${n}">${(0xff000000 + v[0] * 65536 + v[1] * 256 + v[2]) >>> 0}</Color3uint8>`,
   udim2: (n, v) => `<UDim2 name="${n}"><XS>${num(v[0])}</XS><XO>0</XO><YS>${num(v[1])}</YS><YO>0</YO></UDim2>`,
+  pixels: (n, v) => `<UDim2 name="${n}"><XS>0</XS><XO>${v[0]}</XO><YS>0</YS><YO>${v[1]}</YO></UDim2>`,
   cframe: (n, p, r) => `<CoordinateFrame name="${n}"><X>${num(p[0])}</X><Y>${num(p[1])}</Y><Z>${num(p[2])}</Z>${r.map((x, i) => `<R${Math.floor(i / 3)}${i % 3}>${x}</R${Math.floor(i / 3)}${i % 3}>`).join('')}</CoordinateFrame>`
 };
 const STRAIGHT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
@@ -149,13 +150,13 @@ function rbxmx(roll, boxed) {
         + `<Font name="FontFace"><Family><url>rbxasset://fonts/families/Merriweather.json</url></Family><Weight>${r.bold ? 700 : 400}</Weight><Style>Normal</Style></Font>` + P.color('TextColor3', COLOR.ink) + P.bool('TextScaled', true));
       y += h; return l;
     });
-    const wide = s => s.width / s.height * LABEL.stamp;
-    let x = (px - roll.stamps.reduce((w, s) => w + wide(s), 50 * (roll.stamps.length - 1))) / 2;
+    // One box row is one pixel of the label, and everything sits on whole pixels. Roblox rounds the rest, which leaves gaps in the logos.
+    let x = Math.round((px - roll.stamps.reduce((w, s) => w + s.boxes.columns, 50 * (roll.stamps.length - 1))) / 2);
     for (const s of roll.stamps) {
       const { columns, rows, list } = s.boxes;
-      lines.push(item('Frame', P.string('Name', s.name) + P.float('BackgroundTransparency', 1) + P.udim2('Size', [wide(s) / px, LABEL.stamp / tall]) + P.udim2('Position', [x / px, label.stampTop / tall]),
-        list.map(b => item('Frame', P.string('Name', 'Ink') + P.color('BackgroundColor3', COLOR.ink) + P.token('BorderMode', 0) + `<int name="BorderSizePixel">0</int>` + P.udim2('Size', [(b[2] + 0.1) / columns, (b[3] + 0.1) / rows]) + P.udim2('Position', [b[0] / columns, b[1] / rows])))));
-      x += wide(s) + 50;
+      lines.push(item('Frame', P.string('Name', s.name) + P.float('BackgroundTransparency', 1) + P.pixels('Size', [columns, rows]) + P.pixels('Position', [x, Math.round(label.stampTop)]),
+        list.map(b => item('Frame', P.string('Name', 'Ink') + P.color('BackgroundColor3', COLOR.ink) + P.token('BorderMode', 0) + `<int name="BorderSizePixel">0</int>` + P.pixels('Size', [b[2], b[3]]) + P.pixels('Position', [b[0], b[1]])))));
+      x += columns + 50;
     }
     return item('SurfaceGui', P.string('Name', 'Label') + P.token('Face', 5) + P.token('SizingMode', 0) + `<Vector2 name="CanvasSize"><X>${px}</X><Y>${Math.round(tall)}</Y></Vector2>` + P.float('LightInfluence', 1) + P.float('MaxDistance', 40), lines);
   };
@@ -217,6 +218,6 @@ function readIds(text) {
   return String(text).split(/[\s,;]+/).map(s => (s.match(/\d{6,}/) || [])[0]).filter(Boolean);
 }
 
-const api = { TAG, BOX_TAG, MOST_SONGS, MOST_SECONDS, SIZE, COLOR, across, parts, rbxmx, readIds, readFile };
+const api = { STAMP_ROWS: LABEL.stamp, TAG, BOX_TAG, MOST_SONGS, MOST_SECONDS, SIZE, COLOR, across, parts, rbxmx, readIds, readFile };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RollModel = api;
 })(typeof self !== 'undefined' ? self : this);

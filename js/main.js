@@ -3514,7 +3514,7 @@ window.downloadPaperRoll = function() {
         number: document.getElementById('label-number').value.trim(),
         labelRows: { px: ROLL_WIDTH, ...Render.labelRows(roll.options.label, ROLL_WIDTH) },
         studsPerSecond: roll.size.studsPerSecond,
-        stamps: roll.options.stamps.map(id => ({ ...Logos.LOGOS[id], boxes: Logos.boxes(id, 72) })),
+        stamps: roll.options.stamps.map(id => ({ ...Logos.LOGOS[id], boxes: Logos.boxes(id, RollModel.STAMP_ROWS) })),
         color: [205, 200, 190].map((tint, i) => Math.round(parseInt(PAPER_COLORS[paper].slice(1 + 2 * i, 3 + 2 * i), 16) * tint / 255))   // dimmed like the paper in the organ
     }, document.getElementById('roll-box').checked);
     Render.save(new Blob([model], { type: 'application/xml' }), fileSafe(title) + "_paper_roll.rbxmx");

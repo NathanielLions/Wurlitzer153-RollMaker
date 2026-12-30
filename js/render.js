@@ -82,7 +82,7 @@ function labelRows(lines, px) {
 }
 // Stamps go in the blank paper between the label and the first hole, so they never move the song:
 // adding one changes the first picture only.
-const STAMP = 130, STAMP_GAP = 26, STAMP_SHIFT = 40, STAMP_SPACE = 60;
+const STAMP = 150, STAMP_GAP = 20, STAMP_SHIFT = 44, STAMP_SPACE = 60;
 const labelPixels = (lines, px) => lines.length ? Math.ceil(LABEL_START + labelRows(lines, px).height + LABEL_END) : 0;
 function drawLabel(c, o) {
   const { rows, height } = labelRows(o.label, o.px);
