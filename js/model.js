@@ -51,17 +51,18 @@ const P = {
 const STRAIGHT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 // roll: { title, number, studsPerSecond, paper: 'tan' | 'green' | 'white', color: [r, g, b], stamps: [logos.js],
-//         labelRows: {rows, height, px} for a roll with one song, songs: [song, ...] }
+//         letters: height => the Wurlitzer lettering as boxes (logos.js), labelRows: {rows, height, px} for a roll with one song, songs: [song, ...] }
 // song: { title, composer, arranger, label: [lines], length, leader (seconds), tileStuds, notes (the song string), pictures: [ids], paper }
 
-// What is printed on a label: { px, tall, rows: [{ text, size, bold, gap, left }], first: y of the first row, stampTop }
+// What is printed on a label: { px, tall, rows: [{ text, size, bold, gap, left, organ }], first: y of the first row, stampTop }
+// A row with "letters" is the Wurlitzer lettering. A row with "organ" (render.js) is the lettering with the number 153 behind it.
 function smallLabel(roll) {   // one song: the same lines as at the start of the paper
   const first = 25 + (roll.stamps.length ? LABEL.stamp + 25 : 0);
   return { px: roll.labelRows.px, tall: first + roll.labelRows.height + 45, rows: roll.labelRows.rows, first, stampTop: 25 };
 }
 function listLabel(roll) {   // laid out like the original label: the maker, the organ, the roll, then the songs in order
   const px = 1024, tall = 1195, room = tall - 90 - (roll.stamps.length ? LABEL.stamp + 40 : 0), rows = [], add = (text, size, o) => text && rows.push({ text, size, gap: 0, ...o });
-  add('Wurlitzer', 120, { bold: true });
+  add('Wurlitzer', 120, { bold: true, letters: true });
   add('Military Band Organ', 66, { bold: true });
   add('Style 153', 40);
   add(roll.number && 'Roll No. ' + roll.number, 40);
@@ -138,6 +139,23 @@ function boxParts(roll, across) {
   return { bottom, lid, floor: t, back };
 }
 
+// A logo on a label, built from small frames. One box row is one pixel of the label, and everything sits on whole pixels:
+// Roblox rounds the rest, which leaves gaps in the logos.
+const inked = (item, name, { columns, rows, list }, x, y) => item('Frame', P.string('Name', name) + P.float('BackgroundTransparency', 1) + P.pixels('Size', [columns, rows]) + P.pixels('Position', [x, y]),
+  list.map(b => item('Frame', P.string('Name', 'Ink') + P.color('BackgroundColor3', COLOR.ink) + P.token('BorderMode', 0) + `<int name="BorderSizePixel">0</int>` + P.pixels('Size', [b[2], b[3]]) + P.pixels('Position', [b[0], b[1]]))));
+
+const textLine = (item, name, text, size, place, bold, left) => item('TextLabel', P.string('Name', name) + P.string('Text', text) + P.udim2('Size', size) + P.udim2('Position', place) + P.float('BackgroundTransparency', 1) + P.token('BorderMode', 0) + (left ? P.token('TextXAlignment', 0) : '')
+  + `<Font name="FontFace"><Family><url>rbxasset://fonts/families/Merriweather.json</url></Family><Weight>${bold ? 700 : 400}</Weight><Style>Normal</Style></Font>` + P.color('TextColor3', COLOR.ink) + P.bool('TextScaled', true));
+
+// The line with the organ's name, in the place of the line of text that starts at y. It is as tall as that line was.
+function lettering(item, r, y, label, letters, name) {
+  const { px, tall } = label, h = r.size * 1.28, w = r.organ, boxes = letters(w ? w.height : Math.round(r.size * 0.92));
+  const x = Math.round((px - (w ? w.all : boxes.columns)) / 2), top = Math.round(y + (h - boxes.rows) / 2);
+  const kids = [inked(item, 'Wurlitzer', boxes, x, top)];
+  if (w) kids.push(textLine(item, 'Number', '153', [(px - x - w.from) / px, h / tall], [(x + w.from) / px, y / tall], false, true));
+  return item('Frame', P.string('Name', name) + P.float('BackgroundTransparency', 1) + P.udim2('Size', [1, 1]) + P.udim2('Position', [0, 0]), kids);
+}
+
 // boxed: put the roll in its cardboard box.
 function rbxmx(roll, boxed) {
   let ref = 0;
@@ -146,16 +164,14 @@ function rbxmx(roll, boxed) {
     let y = label.first; const { px, tall } = label;
     const lines = label.rows.map((r, i) => {
       y += r.gap; const h = r.size * 1.28;
-      const l = item('TextLabel', P.string('Name', 'Line' + (i + 1)) + P.string('Text', r.text) + P.udim2('Size', [0.9, h / tall]) + P.udim2('Position', [0.05, y / tall]) + P.float('BackgroundTransparency', 1) + P.token('BorderMode', 0) + (r.left ? P.token('TextXAlignment', 0) : '')
-        + `<Font name="FontFace"><Family><url>rbxasset://fonts/families/Merriweather.json</url></Family><Weight>${r.bold ? 700 : 400}</Weight><Style>Normal</Style></Font>` + P.color('TextColor3', COLOR.ink) + P.bool('TextScaled', true));
+      if (r.letters || r.organ) { const l = lettering(item, r, y, label, roll.letters, 'Line' + (i + 1)); y += h; return l; }
+      const l = textLine(item, 'Line' + (i + 1), r.text, [0.9, h / tall], [0.05, y / tall], r.bold, r.left);
       y += h; return l;
     });
-    // One box row is one pixel of the label, and everything sits on whole pixels. Roblox rounds the rest, which leaves gaps in the logos.
     let x = Math.round((px - roll.stamps.reduce((w, s) => w + s.boxes.columns, 50 * (roll.stamps.length - 1))) / 2);
     for (const s of roll.stamps) {
-      const { columns, rows, list } = s.boxes;
-      lines.push(item('Frame', P.string('Name', s.name) + P.float('BackgroundTransparency', 1) + P.pixels('Size', [columns, rows]) + P.pixels('Position', [x, Math.round(label.stampTop)]),
-        list.map(b => item('Frame', P.string('Name', 'Ink') + P.color('BackgroundColor3', COLOR.ink) + P.token('BorderMode', 0) + `<int name="BorderSizePixel">0</int>` + P.pixels('Size', [b[2], b[3]]) + P.pixels('Position', [b[0], b[1]])))));
+      const { columns } = s.boxes;
+      lines.push(inked(item, s.name, s.boxes, x, Math.round(label.stampTop)));
       x += columns + 50;
     }
     return item('SurfaceGui', P.string('Name', 'Label') + P.token('Face', 5) + P.token('SizingMode', 0) + `<Vector2 name="CanvasSize"><X>${px}</X><Y>${Math.round(tall)}</Y></Vector2>` + P.float('LightInfluence', 1) + P.float('MaxDistance', 40), lines);
@@ -218,6 +234,6 @@ function readIds(text) {
   return String(text).split(/[\s,;]+/).map(s => (s.match(/\d{6,}/) || [])[0]).filter(Boolean);
 }
 
-const api = { STAMP_ROWS: LABEL.stamp, TAG, BOX_TAG, MOST_SONGS, MOST_SECONDS, SIZE, COLOR, across, parts, rbxmx, readIds, readFile };
+const api = { lettering, STAMP_ROWS: LABEL.stamp, TAG, BOX_TAG, MOST_SONGS, MOST_SECONDS, SIZE, COLOR, across, parts, rbxmx, readIds, readFile };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RollModel = api;
 })(typeof self !== 'undefined' ? self : this);

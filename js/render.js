@@ -62,6 +62,15 @@ function quietJoins(holes, o) {
 
 // ---------- The printed label at the start of the paper ----------
 const LABEL_FONT = 'Georgia, "Times New Roman", serif', LABEL_START = 70, LABEL_END = 150, LABEL_LINE = 1.28, INK = '#3b2716';
+// The organ's name is printed in the real Wurlitzer lettering, with the number behind it in the label's font. The line stays
+// as tall as before, so songs keep their place on the paper.
+const ORGAN = 'Wurlitzer 153', LETTERS = 0.76, LETTER_GAP = 0.28, NUMBER = 1;
+function organLine(c, size) {   // sizes and places from the left edge of the line
+  const height = Math.round(size * 1.28 * LETTERS), wide = root.Logos.wide('wurlitzer', height), number = size * NUMBER;
+  c.font = `${number}px ${LABEL_FONT}`;
+  const from = wide + size * LETTER_GAP;
+  return { height, wide, number, from, all: from + c.measureText('153').width };
+}
 // lines: the first one is the song name. Returns the rows with their sizes, and the paper the label needs.
 function labelRows(lines, px) {
   const c = document.createElement('canvas').getContext('2d'), wide = px * 0.86, rows = [];
@@ -76,7 +85,7 @@ function labelRows(lines, px) {
       split.push(row);
       while (!split.every(fits) && size > 8) { size *= 0.95; font(); }
     }
-    split.forEach((t, k) => rows.push({ text: t, size, bold: !i, gap: k ? 0 : i === 1 ? px * 0.03 : 0 }));
+    split.forEach((t, k) => rows.push({ text: t, size, bold: !i, gap: k ? 0 : i === 1 ? px * 0.03 : 0, ...(i && text === ORGAN ? { organ: organLine(c, size) } : {}) }));
   });
   return { rows, height: rows.reduce((h, r) => h + r.size * LABEL_LINE + r.gap, 0) };
 }
@@ -97,8 +106,16 @@ function drawLabel(c, o) {
   c.textAlign = 'center'; c.textBaseline = 'middle';
   for (const r of rows) {
     if (r.gap) { c.fillRect(o.px * 0.35, y + r.gap * 0.45, o.px * 0.3, 3); y += r.gap; }
-    c.font = `${r.bold ? 'bold ' : ''}${r.size}px ${LABEL_FONT}`;
-    c.fillText(r.text, o.px / 2, y + r.size * LABEL_LINE / 2);
+    if (r.organ) {
+      const w = r.organ, left = (o.px - w.all) / 2, top = y + (r.size * LABEL_LINE - w.height) / 2;
+      root.Logos.draw(c, 'wurlitzer', left, top, w.height);
+      c.font = `${w.number}px ${LABEL_FONT}`; c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+      c.fillText('153', left + w.from, top + w.height);
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+    } else {
+      c.font = `${r.bold ? 'bold ' : ''}${r.size}px ${LABEL_FONT}`;
+      c.fillText(r.text, o.px / 2, y + r.size * LABEL_LINE / 2);
+    }
     y += r.size * LABEL_LINE;
   }
 }
