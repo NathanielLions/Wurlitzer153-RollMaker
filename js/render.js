@@ -75,6 +75,9 @@ function organLine(c, size) {   // sizes and places from the left edge of the li
 function labelRows(lines, px) {
   const c = document.createElement('canvas').getContext('2d'), wide = px * 0.86, rows = [];
   lines.forEach((text, i) => {
+    // A second title in brackets gets a smaller line of its own.
+    const both = !i && text.match(/^(.*\S)\s+(\([^()]+\))$/); let second = '';
+    if (both) [, text, second] = both;
     let size = px * (i ? 0.043 : 0.098);
     const font = () => { c.font = `${i ? '' : 'bold '}${size}px ${LABEL_FONT}`; }, fits = t => c.measureText(t).width <= wide;
     let split = [text]; font();
@@ -86,6 +89,11 @@ function labelRows(lines, px) {
       while (!split.every(fits) && size > 8) { size *= 0.95; font(); }
     }
     split.forEach((t, k) => rows.push({ text: t, size, bold: !i, gap: k ? 0 : i === 1 ? px * 0.03 : 0, ...(i && text === ORGAN ? { organ: organLine(c, size) } : {}) }));
+    if (second) {
+      let small = px * 0.056;
+      for (c.font = `bold ${small}px ${LABEL_FONT}`; !fits(second) && small > 8; c.font = `bold ${small}px ${LABEL_FONT}`) small *= 0.95;
+      rows.push({ text: second, size: small, bold: true, gap: 0 });
+    }
   });
   return { rows, height: rows.reduce((h, r) => h + r.size * LABEL_LINE + r.gap, 0) };
 }

@@ -71,9 +71,15 @@ function listLabel(roll) {   // laid out like the original label: the maker, the
     roll.songs.forEach((s, i) => add(`${i + 1}. ${s.title}${s.composer ? ', ' + s.composer : ''}`, 50, { left: true, gap: i ? 6 : 18 }));
   } else {
     const s = roll.songs[0], year = s.label.length ? s.label[s.label.length - 1] : '';
-    add(s.title, 104, { bold: true, gap: 50 });
-    add(s.composer && 'Music by ' + s.composer, 50, { gap: 14 });
-    add(s.arranger && 'Arranged by ' + s.arranger, 50);
+    const both = s.title.match(/^(.*\S)\s+(\([^()]+\))$/) || [0, s.title];   // a second title in brackets, smaller
+    add(both[1], 104, { bold: true, gap: 50 }); add(both[2], 60, { bold: true });
+    // Long credits take two lines, broken near the middle, or they would be printed very small.
+    const credit = (text, gap) => {
+      const cut = text.length > 42 ? [...text.matchAll(/ /g)].map(m => m.index).sort((a, b) => Math.abs(a - text.length / 2) - Math.abs(b - text.length / 2))[0] : 0;
+      if (cut) { add(text.slice(0, cut), 50, { gap }); add(text.slice(cut + 1), 50); } else add(text, 50, { gap });
+    };
+    if (s.composer) credit('Music by ' + s.composer, 14);
+    if (s.arranger) credit('Arranged by ' + s.arranger, 0);
     if (/^[\d:]|·/.test(year)) add(year.replace(/^Roll No\. .*?(  ·  |$)/, ''), 44);
   }
   const height = () => rows.reduce((h, r) => h + r.gap + r.size * 1.28, 0), k = Math.min(1, room / height());
