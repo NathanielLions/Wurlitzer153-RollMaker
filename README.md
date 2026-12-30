@@ -74,4 +74,6 @@ Roblox can only show Image IDs on the paper, and an uploaded decal gives a Decal
 
 `node test/model.js path/to/luau roll.rbxmx ...` reads roll files back and runs RollReader on them.
 
-A roll can hold 30 minutes of music (one song: 10 minutes at most) and up to 20 songs: open one song, then add the paper roll files of the others under "More Songs on This Roll". Such a roll has `RollFormat` 2 and a `Songs` folder. With "Cardboard Box for the Roll" on, the roll comes in a black box like the original one, with the label on its end.
+A roll can hold 30 minutes of music (one song: 10 minutes at most) and up to 20 songs: open one song, then add the paper roll files of the others under "More Songs on This Roll". Such a roll has `RollFormat` 2 and a `Songs` folder. With "In a Closed Cardboard Box" on, the roll comes in a closed black box like the original one, with the label on its end. That is 3 parts: the box, its label and the roll in it. A loose roll is about 28 parts, because its leader lies open. `roblox/FewerRollParts.lua` does the same to rolls from before, that had about 220 parts.
+
+`node test/fewer.js path/to/luau out.json roll.rbxmx ...` runs `roblox/FewerRollParts.lua` on a pretend place with these rolls.

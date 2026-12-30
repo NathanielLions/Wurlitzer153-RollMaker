@@ -13,13 +13,13 @@ const SIZE = { width: 7, inside: 2, tube: 2.25, thick: 0.0025 };
 const across = inches => Math.sqrt(SIZE.tube * SIZE.tube + 4 * inches * SIZE.thick / Math.PI);
 
 // The colors on that original roll, darkened because pale surfaces glare in the game.
-const COLOR = { end: [112, 116, 114], tube: [146, 146, 138], inside: [104, 104, 98], back: [124, 28, 40], leader: [168, 126, 96], label: { tan: [186, 174, 148], green: [168, 178, 146], white: [186, 183, 174] }, ink: [44, 36, 28] };
+const COLOR = { end: [112, 116, 114], tube: [146, 146, 138], hole: [44, 44, 41], back: [124, 28, 40], leader: [168, 126, 96], label: { tan: [186, 174, 148], green: [168, 178, 146], white: [186, 183, 174] }, ink: [44, 36, 28] };
 // The leader's outline: inches from the roll, half the width. From the video; the very end is hidden by a hand, so a guess.
 const LEADER = [[0, 3.5], [2.6, 3.5], [3.4, 3.2], [4.2, 2.6], [5, 1.95], [5.8, 1.6], [7, 1.4], [8.6, 1.2], [9, 0.9]];
 const LABEL = { from: 0.45, width: 4.2, stamp: 170 };
 // The box, in inches: black, with the label on its end, like the original box on top of the organ in the same video.
 // The label's place and layout are from there. How the lid fits, the wall thickness and the exact size are guesses.
-const BOX = { side: 4.3, long: 7.5, wall: 0.07, label: 3, color: [36, 35, 42], inside: [92, 86, 76] };
+const BOX = { side: 4.3, long: 7.5, wall: 0.07, label: 3, color: [36, 35, 42] };
 
 // ---------- Values as Roblox writes them ----------
 const bytes = s => new TextEncoder().encode(s);
@@ -89,42 +89,26 @@ function listLabel(roll) {   // laid out like the original label: the maker, the
   return { px, tall, rows, first: 45, stampTop: tall - LABEL.stamp - 45 };
 }
 
-// The parts, for the file and for drawing a preview. boxed: the leader is wrapped round the roll, as it is in its box.
+// The parts, for the file and for drawing a preview. As few as possible, because many rolls in one game make it slow.
+// boxed: the roll lies in a closed box where nobody sees it, so it is one part.
 function parts(roll, boxed) {
   const length = roll.songs.reduce((t, s) => t + s.length, 0);
   const inches = length * roll.studsPerSecond * 12, D = across(inches) * FOOT, W = SIZE.width * FOOT, R = D / 2;
   const up = boxed ? 0.007 : 0.005, y = R + up, list = [];   // the roll lies on its own leader
-  list.push({ name: 'Paper', shape: 'cylinder', size: [W, D, D], at: [0, y, 0], turn: STRAIGHT, color: roll.color, hidden: true, solid: true });   // what you click and bump into
-  // A flat strip on the outside of a circle. a = 0 is the bottom, then up the back.
-  const strip = (name, a, inner, outer, width, along, color, x = 0) => {
-    const c = Math.cos(a), s = Math.sin(a), mid = (inner + outer) / 2;
-    list.push({ name, shape: 'block', size: [width, outer - inner, along], at: [x, y - mid * c, -mid * s], turn: [1, 0, 0, 0, -c, s, 0, -s, -c], color });
-  };
-  // Walls around the hollow middle: strips side by side.
-  const wall = (name, inner, outer, width, count, color, to = count) => {
-    for (let i = 0; i < to; i++) strip(name, 2 * Math.PI * (i + 0.5) / count, inner, outer, width, 2 * outer * Math.tan(Math.PI / count), color);
-  };
-  const tube = SIZE.tube * FOOT / 2, bore = SIZE.inside * FOOT / 2, skin = 0.0015, STRIPS = 32;
-  wall('PaperOutside', R - skin, R, W, 48, roll.color);
-  wall('PaperEdge', tube - 0.002, (R - skin * 0.5) * Math.cos(Math.PI / STRIPS), W + 0.002, STRIPS, COLOR.end);
-  wall('Tube', bore + 0.002, tube, W + 0.004, 16, COLOR.tube);
-  wall('TubeInside', bore, bore + 0.003, W + 0.003, 16, COLOR.inside);
-  // The leader: red outside, brown inside.
-  if (boxed) {
-    // Wound round the roll like the rest of the paper, with its end on top, a little to the front.
-    const total = LEADER[LEADER.length - 1][0] * FOOT, half = z => { const i = Math.max(1, LEADER.findIndex(l => l[0] >= z)), [z0, w0] = LEADER[i - 1], [z1, w1] = LEADER[i]; return w0 + (w1 - w0) * (z - z0) / (z1 - z0); };
-    const steps = Math.ceil(total / (2 * Math.PI * R) * 90), step = total / steps, end = Math.PI * 1.12;
-    for (let i = 0; i < steps; i++) {
-      const z = (i + 0.5) * step, a = end - (total - z) / R, layer = R + 0.0015 + 0.003 * z / (2 * Math.PI * R);
-      strip('LeaderBack', a, layer - 0.0015, layer + 0.0015, 2 * half(z / FOOT) * FOOT, step * (layer + 0.0015) / R + 0.0005, COLOR.back);
-    }
-  } else {
-    // It comes round the back of the roll and lies open in front.
-    wall('LeaderBack', R, R + 0.002, W, STRIPS, COLOR.back, 11);
-    for (const [name, height, color] of [['LeaderBack', 0.001, COLOR.back], ['Leader', 0.003, COLOR.leader]]) for (let i = 1; i < LEADER.length; i++) {
+  const round = (name, wide, across, color, off = 0, solid = false) => list.push({ name, shape: 'cylinder', size: [wide, across, across], at: [0, y - off, -off], turn: STRAIGHT, color, solid });
+  round('Paper', W, D, roll.color, 0, !boxed);   // what you click and bump into
+  if (!boxed) {
+    // The ends, each a little longer than the one before: the edge of the paper, the tube, the dark hole in it.
+    round('PaperEdge', W + 0.006, D - 0.0015, COLOR.end);
+    round('Tube', W + 0.012, SIZE.tube * FOOT, COLOR.tube);
+    round('TubeInside', W + 0.018, SIZE.inside * FOOT, COLOR.hole);
+    // The leader comes round the back of the roll, red outside, and lies open in front with its brown side up.
+    round('LeaderBack', W - 0.002, D, COLOR.back, 0.0035);
+    const color = COLOR.leader, height = 0.003;
+    for (let i = 1; i < LEADER.length; i++) {
       const [z0, w0, z1, w1] = [...LEADER[i - 1], ...LEADER[i]].map(v => v * FOOT), z = (z0 + z1) / 2, long = z1 - z0;
-      list.push({ name, shape: 'block', size: [w1 * 2, 0.002, long], at: [0, height, z], turn: STRAIGHT, color });
-      if (w0 - w1 > 1e-6) for (const s of [1, -1]) list.push({ name, shape: 'wedge', size: [0.002, long, w0 - w1], at: [s * (w0 + w1) / 2, height, z], turn: [0, 0, -s, -s, 0, 0, 0, 1, 0], color });
+      list.push({ name: 'Leader', shape: 'block', size: [w1 * 2, 0.002, long], at: [0, height, z], turn: STRAIGHT, color });
+      if (w0 - w1 > 1e-6) for (const s of [1, -1]) list.push({ name: 'Leader', shape: 'wedge', size: [0.002, long, w0 - w1], at: [s * (w0 + w1) / 2, height, z], turn: [0, 0, -s, -s, 0, 0, 0, 1, 0], color });
     }
     const one = roll.songs.length === 1, label = one ? smallLabel(roll) : listLabel(roll), wide = (one ? LABEL.width : BOX.label) * FOOT, high = wide * label.tall / label.px;
     if (label.rows.length || roll.stamps.length) list.push({ name: 'Label', shape: 'block', size: [wide, high, 0.002], at: [0, 0.005, LABEL.from * FOOT + R * 0.35 + high / 2], turn: [-1, 0, 0, 0, 0, -1, 0, -1, 0], color: COLOR.label[roll.paper], label });
@@ -132,19 +116,13 @@ function parts(roll, boxed) {
   return { list, diameter: D, inches, length, height: y + R };
 }
 
-// The box is open: the roll lies in the bottom, and the lid stands behind it. Its label is on the end.
+// The closed box: one block, as big as the lid over its bottom, with the label on its end.
 function boxParts(roll, across) {
-  const t = BOX.wall * FOOT, side = Math.max(BOX.side, across / FOOT + 0.45) * FOOT, long = BOX.long * FOOT, back = -(side + 1.2 * FOOT);
-  const shell = (w, h, d, floor, z) => [   // five plates: the closed side is the floor of the bottom, or the top of the lid
-    { size: [w, t, d], at: [0, floor ? t / 2 : h - t / 2, z] },
-    ...[1, -1].map(s => ({ size: [w, h - t, t], at: [0, floor ? (h + t) / 2 : (h - t) / 2, z + s * (d - t) / 2] })),
-    ...[1, -1].map(s => ({ size: [t, h - t, d - 2 * t], at: [s * (w - t) / 2, floor ? (h + t) / 2 : (h - t) / 2, z] }))
-  ].map(p => ({ name: 'Cardboard', shape: 'block', turn: STRAIGHT, color: BOX.color, solid: true, ...p }));
-  const gap = 0.02 * FOOT, bottom = shell(long, side - t, side, true, 0), lid = shell(long + 2 * (t + gap), side, side + 2 * (t + gap), false, back);
-  bottom[0].color = BOX.inside;
-  const label = listLabel(roll), wide = BOX.label * FOOT, high = wide * label.tall / label.px;
-  lid.push({ name: 'Label', shape: 'block', size: [wide, high, 0.002], at: [(long + 2 * (t + gap)) / 2 + 0.001, side / 2, back], turn: [0, 0, -1, 0, 1, 0, 1, 0, 0], color: COLOR.label.tan, label });
-  return { bottom, lid, floor: t, back };
+  const t = BOX.wall * FOOT, side = Math.max(BOX.side, across / FOOT + 0.45) * FOOT, long = BOX.long * FOOT, gap = 0.02 * FOOT, wide = long + 2 * (t + gap);
+  const label = listLabel(roll), broad = BOX.label * FOOT, high = broad * label.tall / label.px;
+  return { floor: t, list: [
+    { name: 'Box', shape: 'block', size: [wide, side, side + 2 * (t + gap)], at: [0, side / 2, 0], turn: STRAIGHT, color: BOX.color, solid: true },
+    { name: 'Label', shape: 'block', size: [broad, high, 0.002], at: [wide / 2 + 0.001, side / 2, 0], turn: [0, 0, -1, 0, 1, 0, 1, 0, 0], color: COLOR.label.tan, label }] };
 }
 
 // A logo on a label, built from small frames. One box row is one pixel of the label, and everything sits on whole pixels:
@@ -164,7 +142,7 @@ function lettering(item, r, y, label, letters, name) {
   return item('Frame', P.string('Name', name) + P.float('BackgroundTransparency', 1) + P.udim2('Size', [1, 1]) + P.udim2('Position', [0, 0]), kids);
 }
 
-// boxed: put the roll in its cardboard box.
+// boxed: put the roll in its cardboard box, with the lid on.
 function rbxmx(roll, boxed) {
   let ref = 0;
   const item = (cls, props, kids) => { const id = 'RBX' + ref++; return { id, xml: `<Item class="${cls}" referent="${id}"><Properties>${props}</Properties>${(kids || []).map(k => k.xml).join('')}</Item>` }; };
@@ -184,7 +162,7 @@ function rbxmx(roll, boxed) {
     }
     return item('SurfaceGui', P.string('Name', 'Label') + P.token('Face', 5) + P.token('SizingMode', 0) + `<Vector2 name="CanvasSize"><X>${px}</X><Y>${Math.round(tall)}</Y></Vector2>` + P.float('LightInfluence', 1) + P.float('MaxDistance', 40), lines);
   };
-  const part = up => p => item(p.shape === 'wedge' ? 'WedgePart' : 'Part', P.string('Name', p.name) + P.bool('Anchored', true) + P.bool('CanCollide', !!p.solid) + P.bool('CanQuery', !!p.solid) + P.bool('CanTouch', !!p.solid) + P.float('Transparency', p.hidden ? 1 : 0)
+  const part = up => p => item(p.shape === 'wedge' ? 'WedgePart' : 'Part', P.string('Name', p.name) + P.bool('Anchored', true) + P.bool('CastShadow', !!p.solid) + P.bool('CanCollide', !!p.solid) + P.bool('CanQuery', !!p.solid) + P.bool('CanTouch', !!p.solid) + P.float('Transparency', 0)
     + P.cframe('CFrame', [p.at[0], p.at[1] + up, p.at[2]], p.turn) + P.color8('Color3uint8', p.color) + P.token('Material', 272) + P.token('TopSurface', 0) + P.token('BottomSurface', 0) + P.v3('size', p.size) + (p.shape === 'wedge' ? '' : P.token('shape', p.shape === 'cylinder' ? 2 : 1)), p.label ? [print(p.label)] : []);
   const model = (name, tag, info, first, kids) => item('Model', P.string('Name', name) + P.ref('PrimaryPart', first.id) + (tag ? P.binary('Tags', base64(bytes(tag))) : '') + (info ? P.binary('AttributesSerialize', attributes(info)) : ''), kids);
 
@@ -198,9 +176,8 @@ function rbxmx(roll, boxed) {
     body[0], [...body, one ? notes(roll.songs[0]) : item('Folder', P.string('Name', 'Songs'), roll.songs.map((s, i) => item('Folder', P.string('Name', 'Song' + String(i + 1).padStart(2, '0')) + P.binary('AttributesSerialize', attributes(about(s))), [notes(s)])))]);
   let all = paper;
   if (box) {
-    const bottom = box.bottom.map(part(0)), lid = box.lid.map(part(0));
-    // LidBack: how far back the lid stands. Move it this many studs forward to close the box.
-    all = model('Roll Box - ' + roll.title, BOX_TAG, { Title: roll.title, LidBack: +(-box.back).toFixed(4) }, bottom[0], [model('Bottom', '', null, bottom[0], bottom), model('Lid', '', null, lid[0], lid), paper]);
+    const list = box.list.map(part(0));
+    all = model('Roll Box - ' + roll.title, BOX_TAG, { Title: roll.title }, list[0], [...list, paper]);
   }
   return '<roblox xmlns:xmime="http://www.w3.org/2005/05/xmlmime" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" version="4">' + all.xml + '</roblox>';
 }

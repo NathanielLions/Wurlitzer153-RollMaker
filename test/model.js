@@ -22,10 +22,10 @@ for (const f of process.argv.slice(3)) {
   for (const n of all) if (n.class === 'Model') { const p = n.kids.flatMap(k => [k, ...k.kids]).find(k => k.id === n.props.PrimaryPart); if (!p || p.class !== 'Part') throw Error('main part'); }
   const rolls = all.filter(n => tag(n) === M.TAG); if (rolls.length !== 1) throw Error('tag');
   const box = tag(top) === M.BOX_TAG, m = rolls[0], a = info(m), songs = a.RollFormat === 2 ? kid(m, 'Songs').kids : [m];
-  if (box && !(kid(top, 'Bottom') && kid(top, 'Lid') && info(top).LidBack > 0.3)) throw Error('box');
+  const solid = all.filter(n => /Part$/.test(n.class)).length; if (box && !(kid(top, 'Box') && kid(top, 'Label') && solid === 3)) throw Error('box');
   const list = songs.map(s => ({ a: info(s), notes: kid(s, 'Notes').props.Value }));
   for (const s of list) { const ms = s.notes.split('|').reduce((n, e) => n + +e.split(',')[0], 0); if (ms / 1000 > s.a.Length + .01) throw Error('notes after the end'); }
-  console.log(path.basename(f), box ? 'in a box' : 'loose', all.length + ' things', 'format ' + a.RollFormat, a.PaperFeet + ' ft', a.PaperColor, a.Stamps, list.map(s => s.a.Title + ' ' + count(s.a.DecalIds)).join(' | '));
+  console.log(path.basename(f), box ? 'in a box' : 'loose', solid + ' parts', all.length + ' things', 'format ' + a.RollFormat, a.PaperFeet + ' ft', a.PaperColor, a.Stamps, list.map(s => s.a.Title + ' ' + count(s.a.DecalIds)).join(' | '));
   const node = a.RollFormat === 1 ? `model(${lua(a)},${q(list[0].notes)})` : `node(${lua(a)},{Songs=node({},{${list.map((s, i) => `Song${String(i + 1).padStart(2, '0')}=model(${lua(s.a)},${q(s.notes)})`).join(',')}},"Folder")},"Model")`;
   t += `do local m=${node} local r,why=R.ReadAll(m) assert(r,why) assert(#r.Songs==${list.length} and r.Title==${q(a.Title)} and r.PaperColor==${q(a.PaperColor)}) assert(math.abs(r.Length-${a.Length})<.02)
 ${list.map((s, i) => `do local s=r.Songs[${i + 1}] assert(s.Title==${q(s.a.Title)} and s.Length==${s.a.Length} and #s.Roll.Images==${count(s.a.DecalIds)} and s.Data==${q(s.notes)} and s.Roll.TileStuds>0) assert(math.abs(s.Start-${list.slice(0, i).reduce((n, x) => n + x.a.Length, 0)})<.01) end`).join('\n')}
