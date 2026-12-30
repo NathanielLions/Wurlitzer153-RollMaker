@@ -9,7 +9,7 @@ def f(i):
 print(json.dumps([f(i) for a in sys.argv[1:] for i in e.parse(a).getroot().findall('Item')]))`;
 const tops = JSON.parse(execFileSync('python3', ['-I', '-c', TREE, ...files], { maxBuffer: 1e9 })), q = s => '"' + [...Buffer.from(String(s))].map(x => '\\' + String(x).padStart(3, '0')).join('') + '"';
 const lua = n => { const p = n.p, c = p.Color3uint8 && +p.Color3uint8, b = p.BackgroundColor3;
-  return `make(${q(n.class)},{Name=${q(p.Name)},id=${q(n.id)},tag=${q(Buffer.from(p.Tags || '', 'base64'))},main=${q(p.PrimaryPart || '')},data=${q((p.AttributesSerialize || '') + (n.class === 'StringValue' ? p.Value : ''))},${p.CFrame ? `CFrame=CF(${p.CFrame}),Size=V(${p.size}),Color={${c >> 16 & 255},${c >> 8 & 255},${c & 255}},Shape=${p.shape || 0},Anchored=${p.Anchored !== 'false'},Transparency=${p.Transparency},` : ''}${b ? `BackgroundColor3={${b}},` : ''}},{${n.kids.map(lua).join(',')}})`; };
+  return `make(${q(n.class)},{Name=${q(p.Name)},id=${q(n.id)},tag=${q(Buffer.from(p.Tags || '', 'base64'))},main=${q(p.PrimaryPart || '')},data=${q((p.AttributesSerialize || '') + (n.class === 'StringValue' ? p.Value : ''))},${p.CFrame ? `CFrame=CF(${p.CFrame}),Size=V(${p.size}),Color={${c >> 16 & 255},${c >> 8 & 255},${c & 255}},Shape=${p.shape || 0},Anchored=${p.Anchored !== 'false'},Transparency=${p.Transparency},` : ''}${b ? `BackgroundColor3={${b}},` : ''}${n.class === 'Frame' ? `Size={X={Offset=${p.Size[1]}},Y={Offset=${p.Size[3]}}},` : ''}},{${n.kids.map(lua).join(',')}})`; };
 const code = `
 local V3={} V3.__index=function(s,k) if k=="Magnitude" then return math.sqrt(s.X^2+s.Y^2+s.Z^2) end return V3[k] end
 local function V(x,y,z) return setmetatable({X=x,Y=y,Z=z},V3) end

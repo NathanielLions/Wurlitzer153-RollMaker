@@ -13,7 +13,7 @@ local LOGOS = {
 	Wurlitzer = { 112862648496045, 60 / 648, 11 / 108, 605 / 648, 93 / 108 },
 	Padderalt = { 119709831788737, 24 / 2048, 24 / 946, 2024 / 2048, 922 / 946 },
 	ShowtimeAlternate = { 95459797304551, 24 / 2048, 27 / 756, 2024 / 2048, 729 / 756 },
-	JHendriks = { 91608249349325, 0, 0, 1, 1 },
+	JHendriks = { 123229672062406, 24 / 2048, 24 / 1551, 2024 / 2048, 1527 / 1551 },
 }
 local Tags = game:GetService("CollectionService")
 local History = game:GetService("ChangeHistoryService")
@@ -183,7 +183,8 @@ end
 local function simpleLogos(top)
 	local found = {}
 	for _, d in top:GetDescendants() do
-		if LOGOS[d.Name] and d:IsA("Frame") and #d:GetChildren() > 20 then table.insert(found, d) end
+		local older = d.Name == "JHendriks" and d:IsA("Frame") and d.Size.X.Offset < d.Size.Y.Offset -- the logo of before: new_hendriks_logo.lua changes it
+		if LOGOS[d.Name] and not older and d:IsA("Frame") and #d:GetChildren() > 20 then table.insert(found, d) end
 	end
 	local gone = 0
 	for _, frame in found do
