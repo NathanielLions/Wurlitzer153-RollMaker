@@ -3,7 +3,7 @@
 const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process'), [bin, out, ...files] = process.argv.slice(2);
 const TREE = `import sys,json,base64,xml.etree.ElementTree as e
 def v(x):
- return [float(c.text) for c in x] if len(x) and x.tag!='Font' else (x.text or '')
+ return [float(c.text) for c in x] if len(x) and x.tag not in('Font','Content') else (x.text or '')
 def f(i):
  return {'class':i.get('class'),'id':i.get('referent'),'p':{x.get('name'):v(x) for x in i.find('Properties')},'kids':[f(k) for k in i.findall('Item')]}
 print(json.dumps([f(i) for a in sys.argv[1:] for i in e.parse(a).getroot().findall('Item')]))`;
