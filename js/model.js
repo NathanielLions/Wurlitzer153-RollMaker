@@ -60,6 +60,8 @@ function smallLabel(roll) {   // one song: the same lines as at the start of the
   const first = 25 + (roll.stamps.length ? LABEL.stamp + 25 : 0);
   return { px: roll.labelRows.px, tall: first + roll.labelRows.height + 45, rows: roll.labelRows.rows, first, stampTop: 25 };
 }
+// The arranger's line on every label. Type "unknown" when nobody knows who it was.
+const arranged = name => /^unknown$/i.test(name) ? 'Arranger unknown' : 'Arranged by ' + name;
 function listLabel(roll) {   // laid out like the original label: the maker, the organ, the roll, then the songs in order
   const px = 1024, tall = 1195, room = tall - 90 - (roll.stamps.length ? LABEL.stamp + 40 : 0), rows = [], add = (text, size, o) => text && rows.push({ text, size, gap: 0, ...o });
   add('Wurlitzer', 120, { bold: true, letters: true });
@@ -79,7 +81,7 @@ function listLabel(roll) {   // laid out like the original label: the maker, the
       if (cut) { add(text.slice(0, cut), 50, { gap }); add(text.slice(cut + 1), 50); } else add(text, 50, { gap });
     };
     if (s.composer) credit('Music by ' + s.composer, 14);
-    if (s.arranger) credit('Arranged by ' + s.arranger, 0);
+    if (s.arranger) credit(arranged(s.arranger), 0);
     if (/^[\d:]|·/.test(year)) add(year.replace(/^Roll No\. .*?(  ·  |$)/, ''), 44);
   }
   const height = () => rows.reduce((h, r) => h + r.gap + r.size * 1.28, 0), k = Math.min(1, room / height());
@@ -240,6 +242,6 @@ function readIds(text) {
   return String(text).split(/[\s,;]+/).map(s => (s.match(/\d{6,}/) || [])[0]).filter(Boolean);
 }
 
-const api = { lettering, STAMP_ROWS: LABEL.stamp, TAG, BOX_TAG, MOST_SONGS, MOST_SECONDS, SIZE, COLOR, across, parts, rbxmx, readIds, readFile };
+const api = { arranged, lettering, STAMP_ROWS: LABEL.stamp, TAG, BOX_TAG, MOST_SONGS, MOST_SECONDS, SIZE, COLOR, across, parts, rbxmx, readIds, readFile };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.RollModel = api;
 })(typeof self !== 'undefined' ? self : this);

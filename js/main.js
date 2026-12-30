@@ -3291,7 +3291,7 @@ function getLabelLines(seconds) {
     const lines = [
         get('title'),
         get('composer') && "Music by " + get('composer'),
-        get('arranger') && "Arranged by " + get('arranger'),
+        get('arranger') && RollModel.arranged(get('arranger')),
         "Wurlitzer 153",
         get('extra'),
         [get('number') && "Roll No. " + get('number'), get('year'),
