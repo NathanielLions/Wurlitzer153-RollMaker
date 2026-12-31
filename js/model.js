@@ -70,7 +70,10 @@ function listLabel(roll) {   // laid out like the original label: the maker, the
   add(roll.number && 'Roll No. ' + roll.number, 40);
   if (roll.songs.length > 1) {
     add(roll.title, 58, { bold: true, gap: 14 });
-    roll.songs.forEach((s, i) => add(`${i + 1}. ${s.title}${s.composer ? ', ' + s.composer : ''}`, 50, { left: true, gap: i ? 6 : 18 }));
+    // One composer for all the songs is printed once, above the list.
+    const by = roll.songs[0].composer, once = by && roll.songs.every(s => s.composer === by);
+    if (once) add('Music by ' + by, 50, { gap: 4 });
+    roll.songs.forEach((s, i) => add(`${i + 1}. ${s.title}${s.composer && !once ? ', ' + s.composer : ''}`, 50, { left: true, gap: i ? 6 : 18 }));
   } else {
     const s = roll.songs[0], year = s.label.length ? s.label[s.label.length - 1] : '';
     const both = s.title.match(/^(.*\S)\s+(\([^()]+\))$/) || [0, s.title];   // a second title in brackets, smaller
