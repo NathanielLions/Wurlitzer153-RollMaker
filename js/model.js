@@ -51,7 +51,7 @@ const P = {
 const STRAIGHT = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
 // roll: { title, number, studsPerSecond, paper: 'tan' | 'green' | 'white', color: [r, g, b], stamps: [logos.js],
-//         letters: height => the Wurlitzer lettering as boxes (logos.js), labelRows: {rows, height, px} for a roll with one song, songs: [song, ...] }
+//         letters: height => the Wurlitzer lettering as boxes, lettering: its picture (logos.js), labelRows: {rows, height, px} for a roll with one song, songs: [song, ...] }
 // song: { title, composer, arranger, label: [lines], length, leader (seconds), tileStuds, notes (the song string), pictures: [ids], paper }
 
 // What is printed on a label: { px, tall, rows: [{ text, size, bold, gap, left, organ }], first: y of the first row, stampTop }
@@ -128,19 +128,22 @@ function boxParts(roll, across) {
     { name: 'Label', shape: 'block', size: [broad, high, 0.002], at: [wide / 2 + 0.001, side / 2, 0], turn: [0, 0, -1, 0, 1, 0, 1, 0, 0], color: COLOR.label.tan, label }] };
 }
 
-// A logo on a label, built from small frames. One box row is one pixel of the label, and everything sits on whole pixels:
-// Roblox rounds the rest, which leaves gaps in the logos.
-const inked = (item, name, { columns, rows, list }, x, y) => item('Frame', P.string('Name', name) + P.float('BackgroundTransparency', 1) + P.pixels('Size', [columns, rows]) + P.pixels('Position', [x, y]),
-  list.map(b => item('Frame', P.string('Name', 'Ink') + P.color('BackgroundColor3', COLOR.ink) + P.token('BorderMode', 0) + `<int name="BorderSizePixel">0</int>` + P.pixels('Size', [b[2], b[3]]) + P.pixels('Position', [b[0], b[1]]))));
+// A logo on a label: one picture, in the ink of the label. The pictures are white and have an empty edge, so the picture is a bit bigger than
+// the room of the drawing. (Before, a logo was built from small frames, up to 1,800 on one label, and that slows a game with many rolls down.)
+function inked(item, logo, { columns, rows }, x, y, { px, tall }) {
+  const { id, ink: [x0, y0, x1, y1], size: [w, h] } = logo.picture, wide = columns * w / (x1 - x0), high = rows * h / (y1 - y0);
+  return item('ImageLabel', P.string('Name', logo.name) + P.float('BackgroundTransparency', 1) + `<int name="BorderSizePixel">0</int>` + P.token('ScaleType', 0) + P.color('ImageColor3', COLOR.ink)
+    + `<Content name="Image"><url>rbxassetid://${id}</url></Content>` + P.udim2('Size', [wide / px, high / Math.round(tall)]) + P.udim2('Position', [(x - wide * x0 / w) / px, (y - high * y0 / h) / Math.round(tall)]));
+}
 
 const textLine = (item, name, text, size, place, bold, left) => item('TextLabel', P.string('Name', name) + P.string('Text', text) + P.udim2('Size', size) + P.udim2('Position', place) + P.float('BackgroundTransparency', 1) + P.token('BorderMode', 0) + (left ? P.token('TextXAlignment', 0) : '')
   + `<Font name="FontFace"><Family><url>rbxasset://fonts/families/Merriweather.json</url></Family><Weight>${bold ? 700 : 400}</Weight><Style>Normal</Style></Font>` + P.color('TextColor3', COLOR.ink) + P.bool('TextScaled', true));
 
 // The line with the organ's name, in the place of the line of text that starts at y. It is as tall as that line was.
-function lettering(item, r, y, label, letters, name) {
-  const { px, tall } = label, h = r.size * 1.28, w = r.organ, boxes = letters(w ? w.height : Math.round(r.size * 0.92));
+function lettering(item, r, y, label, roll, name) {
+  const { px, tall } = label, h = r.size * 1.28, w = r.organ, boxes = roll.letters(w ? w.height : Math.round(r.size * 0.92));
   const x = Math.round((px - (w ? w.all : boxes.columns)) / 2), top = Math.round(y + (h - boxes.rows) / 2);
-  const kids = [inked(item, 'Wurlitzer', boxes, x, top)];
+  const kids = [inked(item, roll.lettering, boxes, x, top, label)];
   if (w) kids.push(textLine(item, 'Number', '153', [(px - x - w.from) / px, h / tall], [(x + w.from) / px, y / tall], false, true));
   return item('Frame', P.string('Name', name) + P.float('BackgroundTransparency', 1) + P.udim2('Size', [1, 1]) + P.udim2('Position', [0, 0]), kids);
 }
@@ -153,14 +156,14 @@ function rbxmx(roll, boxed) {
     let y = label.first; const { px, tall } = label;
     const lines = label.rows.map((r, i) => {
       y += r.gap; const h = r.size * 1.28;
-      if (r.letters || r.organ) { const l = lettering(item, r, y, label, roll.letters, 'Line' + (i + 1)); y += h; return l; }
+      if (r.letters || r.organ) { const l = lettering(item, r, y, label, roll, 'Line' + (i + 1)); y += h; return l; }
       const l = textLine(item, 'Line' + (i + 1), r.text, [0.9, h / tall], [0.05, y / tall], r.bold, r.left);
       y += h; return l;
     });
     let x = Math.round((px - roll.stamps.reduce((w, s) => w + s.boxes.columns, 50 * (roll.stamps.length - 1))) / 2);
     for (const s of roll.stamps) {
       const { columns } = s.boxes;
-      lines.push(inked(item, s.name, s.boxes, x, Math.round(label.stampTop)));
+      lines.push(inked(item, s, s.boxes, x, Math.round(label.stampTop), label));
       x += columns + 50;
     }
     return item('SurfaceGui', P.string('Name', 'Label') + P.token('Face', 5) + P.token('SizingMode', 0) + `<Vector2 name="CanvasSize"><X>${px}</X><Y>${Math.round(tall)}</Y></Vector2>` + P.float('LightInfluence', 1) + P.float('MaxDistance', 40), lines);

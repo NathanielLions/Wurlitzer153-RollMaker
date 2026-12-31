@@ -3,13 +3,14 @@
 const fs = require('fs'), os = require('os'), path = require('path'), { execFileSync } = require('child_process'), [bin, out, ...files] = process.argv.slice(2);
 const TREE = `import sys,json,base64,xml.etree.ElementTree as e
 def v(x):
+ if x.tag=='Content': return ''.join(c.text or '' for c in x)
  return [float(c.text) for c in x] if len(x) and x.tag not in('Font','Content') else (x.text or '')
 def f(i):
  return {'class':i.get('class'),'id':i.get('referent'),'p':{x.get('name'):v(x) for x in i.find('Properties')},'kids':[f(k) for k in i.findall('Item')]}
 print(json.dumps([f(i) for a in sys.argv[1:] for i in e.parse(a).getroot().findall('Item')]))`;
 const tops = JSON.parse(execFileSync('python3', ['-I', '-c', TREE, ...files], { maxBuffer: 1e9 })), q = s => '"' + [...Buffer.from(String(s))].map(x => '\\' + String(x).padStart(3, '0')).join('') + '"';
 const lua = n => { const p = n.p, c = p.Color3uint8 && +p.Color3uint8, b = p.BackgroundColor3;
-  return `make(${q(n.class)},{Name=${q(p.Name)},id=${q(n.id)},tag=${q(Buffer.from(p.Tags || '', 'base64'))},main=${q(p.PrimaryPart || '')},data=${q((p.AttributesSerialize || '') + (n.class === 'StringValue' ? p.Value : ''))},${p.CFrame ? `CFrame=CF(${p.CFrame}),Size=V(${p.size}),Color={${c >> 16 & 255},${c >> 8 & 255},${c & 255}},Shape=${p.shape || 0},Anchored=${p.Anchored !== 'false'},Transparency=${p.Transparency},` : ''}${b ? `BackgroundColor3={${b}},` : ''}${n.class === 'Frame' ? `Size={X={Offset=${p.Size[1]}},Y={Offset=${p.Size[3]}}},` : ''}},{${n.kids.map(lua).join(',')}})`; };
+  return `make(${q(n.class)},{Name=${q(p.Name)},id=${q(n.id)},tag=${q(Buffer.from(p.Tags || '', 'base64'))},main=${q(p.PrimaryPart || '')},data=${q((p.AttributesSerialize || '') + (n.class === 'StringValue' ? p.Value : ''))},${p.CFrame ? `CFrame=CF(${p.CFrame}),Size=V(${p.size}),Color={${c >> 16 & 255},${c >> 8 & 255},${c & 255}},Shape=${p.shape || 0},Anchored=${p.Anchored !== 'false'},Transparency=${p.Transparency},` : ''}${p.Image ? `Image=${q(p.Image)},` : ''}${b ? `BackgroundColor3={${b}},` : ''}${n.class === 'Frame' ? `Size={X={Offset=${p.Size[1]}},Y={Offset=${p.Size[3]}}},` : ''}},{${n.kids.map(lua).join(',')}})`; };
 const code = `
 local V3={} V3.__index=function(s,k) if k=="Magnitude" then return math.sqrt(s.X^2+s.Y^2+s.Z^2) end return V3[k] end
 local function V(x,y,z) return setmetatable({X=x,Y=y,Z=z},V3) end
@@ -38,8 +39,8 @@ local turn=CF(12,3,-40,0.6,0,0.8,0,1,0,-0.8,0,0.6) for _,p in place:GetDescendan
 local pivots={} for _,t in tops do pivots[t]=t:GetPivot() end
 local data={} for _,d in place:GetDescendants() do if d.ClassName=="StringValue" or d.ClassName=="Model" and d.tag=="Wurlitzer153Roll" then data[d]=d.data end end
 local S={RunService={IsRunning=function() return false end},ChangeHistoryService={TryBeginRecording=function() return "r" end,FinishRecording=function() end},
-CollectionService={GetTagged=function(_,t) local o={} for _,d in place:GetDescendants() do if d.tag==t then table.insert(o,d) end end return o end,HasTag=function(_,d,t) return d.tag==t end},
-MarketplaceService={GetProductInfo=function() coroutine.yield() return {AssetTypeId=13} end},InsertService={},
+CollectionService={GetTagged=function(_,t) local o={} for _,d in place:GetDescendants() do if d.ClassName=="ImageLabel" then print("picture",d.Name,d.Parent.Name,d.Image) end if d.tag==t then table.insert(o,d) end end return o end,HasTag=function(_,d,t) return d.tag==t end},
+MarketplaceService={GetProductInfo=function(_,id) coroutine.yield() return {AssetTypeId=if id==123229672062406 or id>85000000000000 and id<102000000000000 then 1 else 13} end},InsertService={},
 ContentProvider={PreloadAsync=function(_,l,f) coroutine.yield() f(l[1].Image,${process.env.BLOCKED ? '"Failure"' : '"Success"'}) end}}
 local game={GetService=function(_,n) return S[n] end,GetObjects=function(_,u) coroutine.yield() return {make("Decal",{Texture="http://x/?id="..string.format("%d",tonumber(string.match(u,"%d+$"))+7)})} end}
 local any=setmetatable({},{__index=function(_,k) return k end}) local Enum=setmetatable({PartType={Cylinder=2}},{__index=function() return any end})

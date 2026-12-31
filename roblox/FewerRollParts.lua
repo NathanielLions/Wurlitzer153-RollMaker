@@ -1,4 +1,4 @@
--- Wurlitzer 153: fewer parts in the paper rolls, so that many of them don't slow a game down.
+-- VERSION 2. Wurlitzer 153: fewer parts in the paper rolls, so that many of them don't slow a game down.
 -- HOW TO USE: stop the game, open View > Command Bar in Studio, paste all of this, press Enter. Save the place afterwards.
 -- It goes through every roll and roll box in the place. You can run it again whenever you like. Ctrl+Z undoes it.
 --
@@ -10,9 +10,9 @@ local LOGO_PICTURES = true -- false: leave the logos as they are
 
 -- The uploaded white logos. Where the drawing is in the picture: left, top, right, bottom, as parts of the whole.
 local LOGOS = {
-	Wurlitzer = { 112862648496045, 60 / 648, 11 / 108, 605 / 648, 93 / 108 },
-	Padderalt = { 119709831788737, 24 / 2048, 24 / 946, 2024 / 2048, 922 / 946 },
-	ShowtimeAlternate = { 95459797304551, 24 / 2048, 27 / 756, 2024 / 2048, 729 / 756 },
+	Wurlitzer = { 85072842898358, 60 / 648, 11 / 108, 605 / 648, 93 / 108 },
+	Padderalt = { 85688991801705, 24 / 2048, 24 / 946, 2024 / 2048, 922 / 946 },
+	ShowtimeAlternate = { 101896385760529, 24 / 2048, 27 / 756, 2024 / 2048, 729 / 756 },
 	JHendriks = { 123229672062406, 24 / 2048, 24 / 1551, 2024 / 2048, 1527 / 1551 },
 }
 local Tags = game:GetService("CollectionService")
@@ -180,6 +180,8 @@ local function pictureOf(name)
 	end
 	return pictures[name]
 end
+local OLDER = { Wurlitzer = "96044033776576", Padderalt = "77595538232145", ShowtimeAlternate = "84938125190882" }
+local renewed = 0
 local function simpleLogos(top)
 	local found = {}
 	for _, d in top:GetDescendants() do
@@ -187,6 +189,17 @@ local function simpleLogos(top)
 		if LOGOS[d.Name] and not older and d:IsA("Frame") and #d:GetChildren() > 20 then table.insert(found, d) end
 	end
 	local gone = 0
+	-- done before, with a logo picture that may not show in other people's games: the new picture
+	for _, d in top:GetDescendants() do
+		local name = d:IsA("ImageLabel") and (if d.Name == "Picture" and d.Parent then d.Parent.Name else d.Name)
+		if name and OLDER[name] and string.find(d.Image, OLDER[name], 1, true) then
+			local address = pictureOf(name)
+			if address then
+				d.Image = address
+				renewed += 1
+			end
+		end
+	end
 	for _, frame in found do
 		local address = pictureOf(frame.Name)
 		if address then
@@ -249,10 +262,10 @@ for _, roll in Tags:GetTagged("Wurlitzer153Roll") do
 	end
 end
 if recording then History:FinishRecording(recording, Enum.FinishRecordingOperation.Commit) end
-print(string.format("Wurlitzer 153: %d closed boxes, %d open boxes and %d loose rolls. Parts before: %d, now: %d. Logo frames replaced by pictures: %d.", boxes, open, loose, before, after, frames))
+print(string.format("Wurlitzer 153: %d closed boxes, %d open boxes and %d loose rolls. Parts before: %d, now: %d. Logo frames replaced by pictures: %d. Logo pictures renewed: %d.", boxes, open, loose, before, after, frames, renewed))
 if LOGO_PICTURES then
 	for name, address in pictures do
 		if not address then warn("Wurlitzer 153: the picture of the logo " .. name .. " can't be shown in this place, so that logo stays as it was.") end
 	end
 end
-if wrong == 0 then print("Wurlitzer 153: done. Save the place.") end
+if wrong == 0 then print("Wurlitzer 153: done (fewer_roll_parts version 2). Save the place.") end
