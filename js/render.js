@@ -83,9 +83,12 @@ function labelRows(lines, px) {
     let split = [text]; font();
     if (!fits(text)) {
       if (!i) { size *= 0.8; font(); }
-      split = []; let row = '';
-      for (const word of text.split(/\s+/)) { const t = row ? row + ' ' + word : word; if (row && !fits(t)) { split.push(row); row = word; } else row = t; }
-      split.push(row);
+      const words = text.split(/\s+/);
+      const fill = room => { const out = []; let row = ''; for (const word of words) { const t = row ? row + ' ' + word : word; if (row && c.measureText(t).width > room) { out.push(row); row = word; } else row = t; } return [...out, row]; };
+      split = fill(wide);
+      // One word alone on the last line looks lost: share the words out evenly over the same number of lines.
+      if (split.length > 1 && !split[split.length - 1].includes(' '))
+        for (let room = wide * 0.98; room > wide * 0.3; room *= 0.98) { const next = fill(room); if (next.length > split.length) break; split = next; }
       while (!split.every(fits) && size > 8) { size *= 0.95; font(); }
     }
     split.forEach((t, k) => rows.push({ text: t, size, bold: !i, gap: k ? 0 : i === 1 ? px * 0.03 : 0, ...(i && text === ORGAN ? { organ: organLine(c, size) } : {}) }));
